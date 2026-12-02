@@ -269,11 +269,7 @@ button, input { font-family: inherit; }
 
 .card-art { display: block; width: 100%; height: 100%; }
 
-.card-slot.fresh .playing-card { animation: dealIn 0.32s ease both; }
-.card-slot.fresh:nth-child(2) .playing-card { animation-delay: 0.04s; }
-.card-slot.fresh:nth-child(3) .playing-card { animation-delay: 0.08s; }
-.card-slot.fresh:nth-child(4) .playing-card { animation-delay: 0.12s; }
-.card-slot.fresh:nth-child(5) .playing-card { animation-delay: 0.16s; }
+.card-slot.fresh .playing-card { animation: dealIn 0.12s ease-out both; animation-delay: var(--d, 0s); }
 .cabinet.fast .card-slot.fresh .playing-card { animation: none; }
 
 @keyframes dealIn {
@@ -659,3 +655,7 @@ dialog .row-end { display: flex; justify-content: flex-end; gap: 8px; margin-top
     transition: none !important;
   }
 }
+
+.sound-row { display: grid; gap: 8px; margin: 8px 0 14px; }
+.sound-row label { display: flex; align-items: center; gap: 10px; letter-spacing: 0.06em; }
+.sound-row .vol input { flex: 1; accent-color: var(--gold-deep); }

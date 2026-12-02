@@ -1,0 +1,138 @@
+// Pure helpers for the cabinet sounds. No browser APIs here, so they are unit tested.
+// Everything is original: short synthesized phrases in the *style* of casino video poker,
+// not transcriptions of any manufacturer's tunes.
+
+import { Cat } from "../engine";
+
+export type Voice = "lead" | "bell" | "bass" | "chord";
+
+export interface Note {
+  /** Seconds after the phrase starts. */
+  at: number;
+  midi: number;
+  dur: number;
+  voice: Voice;
+  gain?: number;
+}
+
+export function midiToHz(midi: number): number {
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+/** How the WIN / CREDIT meters count up: `ticks` steps `intervalMs` apart, each adding `step` credits. */
+export interface PayoutPlan {
+  ticks: number;
+  step: number;
+  intervalMs: number;
+}
+
+const MAX_TICKS = 48;
+const MAX_TICKS_BIG = 64;
+
+export function payoutPlan(win: number): PayoutPlan {
+  if (!Number.isFinite(win) || win <= 0) return { ticks: 0, step: 0, intervalMs: 0 };
+  const win0 = Math.floor(win);
+  const cap = win0 >= 1000 ? MAX_TICKS_BIG : MAX_TICKS;
+  const ticks = Math.min(win0, cap);
+  const step = Math.ceil(win0 / ticks);
+  // Small wins count a touch slower so each credit is audible; big wins roll fast.
+  const intervalMs = win0 <= 10 ? 85 : 52;
+  return { ticks: Math.ceil(win0 / step), step, intervalMs };
+}
+
+/** Meter value after `n` ticks (never past the win). */
+export function meterAfter(win: number, plan: PayoutPlan, n: number): number {
+  return Math.min(Math.floor(win), n * plan.step);
+}
+
+function run(start: number, notes: number[], gap: number, dur: number, voice: Voice = "lead", gain = 1): Note[] {
+  return notes.map((midi, i) => ({ at: start + i * gap, midi, dur, voice, gain }));
+}
+
+function chord(at: number, midis: number[], dur: number, gain = 0.6): Note[] {
+  return midis.map((midi) => ({ at, midi, dur, voice: "chord" as Voice, gain }));
+}
+
+/** The jingle for a paying hand; empty for a loser. Better hands get a longer, fuller phrase. */
+export function jingleFor(category: number): Note[] {
+  switch (category) {
+    case Cat.JacksOrBetter:
+      return [...run(0, [72, 79], 0.09, 0.12)];
+    case Cat.TwoPair:
+      return [...run(0, [72, 76, 79, 84], 0.08, 0.1), ...chord(0.32, [72, 76, 79], 0.22, 0.4)];
+    case Cat.ThreeKind:
+      return [...run(0, [67, 72, 76, 79, 84], 0.08, 0.1), ...chord(0.4, [72, 76, 79, 84], 0.3, 0.4)];
+    case Cat.Straight:
+      return [...run(0, [60, 62, 64, 65, 67, 69, 71, 72], 0.07, 0.09), ...chord(0.56, [72, 76, 79], 0.35, 0.45)];
+    case Cat.Flush:
+      return [
+        ...run(0, [72, 76, 79, 84, 79, 76, 79, 84, 88], 0.075, 0.1),
+        ...chord(0.68, [72, 76, 79, 84], 0.4, 0.45),
+      ];
+    case Cat.FullHouse:
+      return [
+        ...run(0, [67, 72, 76, 79, 76, 79, 84, 79, 84, 88], 0.07, 0.09),
+        ...run(0, [48, 48, 55, 55, 48], 0.14, 0.12, "bass", 0.7),
+        ...chord(0.72, [72, 76, 79, 84], 0.5, 0.5),
+      ];
+    case Cat.FourKind:
+      return [
+        ...run(0, [67, 67, 67, 72], 0.11, 0.1),
+        { at: 0.44, midi: 76, dur: 0.18, voice: "lead" },
+        ...run(0.64, [79, 84, 88, 91], 0.07, 0.09),
+        ...run(0, [48, 48, 48, 55, 60], 0.17, 0.14, "bass", 0.7),
+        ...chord(0.95, [72, 76, 79, 84], 0.7, 0.55),
+      ];
+    case Cat.StraightFlush:
+      return [
+        ...run(0, [60, 64, 67, 72, 76, 79, 84], 0.08, 0.1),
+        ...run(0.64, [79, 84, 79, 84, 88, 91], 0.075, 0.1),
+        ...run(0, [48, 52, 55, 60, 55, 60], 0.18, 0.15, "bass", 0.7),
+        ...chord(1.1, [72, 76, 79, 84, 88], 0.9, 0.55),
+        ...run(1.1, [96], 0, 0.9, "bell", 0.5),
+      ];
+    case Cat.RoyalFlush:
+      return [
+        // Rising stabs, a held fanfare chord with a bell on top, a trilled run, and a final hit.
+        ...run(0, [67, 72, 76, 79], 0.15, 0.13),
+        ...chord(0.64, [60, 64, 67, 72], 0.42, 0.6),
+        ...run(1.1, [72, 76, 79, 84, 79, 84, 88, 91, 88, 91, 96], 0.075, 0.1),
+        ...run(1.1, [96], 0, 0.3, "bell", 0.5),
+        ...run(0, [48, 48, 55, 55, 60, 60, 64], 0.16, 0.14, "bass", 0.75),
+        ...chord(2.05, [60, 64, 67, 72, 76], 1.1, 0.65),
+        ...run(2.05, [96], 0, 1.1, "bell", 0.6),
+        ...run(2.05, [36], 0, 1.1, "bass", 0.9),
+        ...run(3.2, [72, 76, 79, 84], 0.08, 0.14),
+        ...chord(3.55, [60, 64, 67, 72, 79], 1.0, 0.7),
+        ...run(3.55, [84, 96], 0, 1.0, "bell", 0.55),
+      ];
+    default:
+      return [];
+  }
+}
+
+/** Seconds a jingle lasts (end of its last note). */
+export function jingleLength(notes: Note[]): number {
+  return notes.reduce((m, n) => Math.max(m, n.at + n.dur), 0);
+}
+
+/** Bet pings: one rising "coin in" ding per credit added. */
+export function betPingMidis(from: number, to: number): number[] {
+  const out: number[] = [];
+  for (let c = from + 1; c <= to; c++) out.push(84 + (c - 1) * 2);
+  return out;
+}
+
+export interface SoundPref {
+  on: boolean;
+  volume: number;
+}
+
+export const DEFAULT_SOUND: SoundPref = { on: true, volume: 0.7 };
+
+export function normalizeSoundPref(value: unknown): SoundPref {
+  if (!value || typeof value !== "object") return { ...DEFAULT_SOUND };
+  const v = value as Partial<SoundPref>;
+  const volume = typeof v.volume === "number" && Number.isFinite(v.volume) ? Math.min(1, Math.max(0, v.volume)) : DEFAULT_SOUND.volume;
+  return { on: typeof v.on === "boolean" ? v.on : DEFAULT_SOUND.on, volume };
+}

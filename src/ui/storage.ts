@@ -1,4 +1,5 @@
 import { createSession, emptyStats, type Session, type TrainerStats } from "../engine";
+import { normalizeSoundPref, type SoundPref } from "./soundPlan";
 
 export type TrainerMode = "off" | "pause" | "review";
 
@@ -76,4 +77,23 @@ function isStats(value: unknown): value is TrainerStats {
     !!s.situations &&
     !!s.mistakes
   );
+}
+
+const SOUND_KEY = "jacks-trainer.sound.v1";
+
+export function loadSoundPref(): SoundPref {
+  try {
+    const raw = localStorage.getItem(SOUND_KEY);
+    return normalizeSoundPref(raw ? JSON.parse(raw) : null);
+  } catch {
+    return normalizeSoundPref(null);
+  }
+}
+
+export function writeSoundPref(pref: SoundPref): void {
+  try {
+    localStorage.setItem(SOUND_KEY, JSON.stringify(pref));
+  } catch {
+    // Not being able to remember the setting should not stop the game.
+  }
 }

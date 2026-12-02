@@ -30,8 +30,11 @@ import {
   type TrainerStats,
 } from "../engine";
 import { cardBackSVG, cardFaceSVG, ensureCardSprite } from "./cardArt";
-import { freshSave, loadSave, writeSave, type TrainerMode } from "./storage";
+import { Sound } from "./sound";
+import { meterAfter, payoutPlan } from "./soundPlan";
+import { freshSave, loadSave, loadSoundPref, writeSave, writeSoundPref, type TrainerMode } from "./storage";
 
+const DEAL_GAP_S = 0.11;
 const SUIT_NAME = ["clubs", "diamonds", "hearts", "spades"];
 
 export function mount(root: HTMLElement): void {
@@ -44,7 +47,12 @@ export function mount(root: HTMLElement): void {
   let warnedMask: number | null = null;
   let review: { dealt: readonly CardId[]; decision: DecisionReview } | null = null;
   let confirmReset = false;
-  let freshCards = session.phase === "hold";
+  // Bit i set = card i animates in (and gets its deal sound) the next time the cards are drawn.
+  let freshMask = session.phase === "hold" ? 31 : 0;
+  const sound = new Sound(loadSoundPref());
+  // While a win counts up, the meters show these instead of the session totals.
+  let shown: { win: number; credit: number } | null = null;
+  let payoutTimer: number | null = null;
   let status =
     session.phase === "hold"
       ? "Hold cards with 1–5, then DRAW"
@@ -66,22 +74,32 @@ export function mount(root: HTMLElement): void {
   const onClick = (id: string, fn: () => void) => must(id).addEventListener("click", fn);
   onClick("#bet-one", () => {
     if (session.phase !== "bet") return;
+    finishPayout(true);
+    const prev = session.bet;
     session = betOne(session);
+    betSound(prev, session.bet);
     persist();
     status = `Bet ${session.bet}`;
     render();
   });
   onClick("#bet-max", () => {
     if (session.phase !== "bet") return;
+    finishPayout(true);
+    const prev = session.bet;
     session = betMax(session);
+    betSound(prev, session.bet);
     persist();
     status = `Bet ${session.bet}`;
     render();
   });
   onClick("#deal", () => onPrimary(false));
-  onClick("#see-pays", () => paysDialog.showModal());
+  onClick("#see-pays", () => {
+    sound.click();
+    paysDialog.showModal();
+  });
   onClick("#close-pays", () => paysDialog.close());
   onClick("#speed", () => {
+    sound.click();
     fast = !fast;
     render();
   });
@@ -97,6 +115,7 @@ export function mount(root: HTMLElement): void {
   onClick("#add-100", () => addCredits(100));
   onClick("#add-500", () => addCredits(500));
   onClick("#reset-credits", () => {
+    finishPayout(false);
     session = setCredits(session, STARTING_CREDITS);
     persist();
     status = "Bankroll reset to 1,000";
@@ -157,16 +176,29 @@ export function mount(root: HTMLElement): void {
     } else if (event.key === " " || event.key === "Enter") {
       event.preventDefault();
       onPrimary(false);
+    } else if (event.key === "s" || event.key === "S") {
+      soundOn.checked = !soundOn.checked;
+      saveSound();
+      sound.unlock();
+      status = sound.on ? "Sound on" : "Sound off";
+      sound.click();
+      render();
     } else if (event.key === "b" || event.key === "B") {
       if (session.phase === "bet") {
+        finishPayout(true);
+        const prev = session.bet;
         session = betOne(session);
+        betSound(prev, session.bet);
         persist();
         status = `Bet ${session.bet}`;
         render();
       }
     } else if (event.key === "m" || event.key === "M") {
       if (session.phase === "bet") {
+        finishPayout(true);
+        const prev = session.bet;
         session = betMax(session);
+        betSound(prev, session.bet);
         persist();
         status = `Bet ${session.bet}`;
         render();
@@ -174,12 +206,47 @@ export function mount(root: HTMLElement): void {
     }
   });
 
+  // Browsers only allow audio after a gesture: create/resume the context on the first one.
+  const unlock = (): void => sound.unlock();
+  window.addEventListener("pointerdown", unlock, { capture: true });
+  window.addEventListener("keydown", unlock, { capture: true });
+  window.addEventListener("touchend", unlock, { capture: true });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") finishPayout(true);
+    sound.setHidden(document.visibilityState === "hidden");
+  });
+
+  const soundOn = must("#sound-on") as HTMLInputElement;
+  const soundVol = must("#sound-vol") as HTMLInputElement;
+  const syncSoundControls = (): void => {
+    soundOn.checked = sound.on;
+    soundVol.value = String(Math.round(sound.volume * 100));
+    soundVol.disabled = !sound.on;
+  };
+  const saveSound = (): void => {
+    sound.setPref({ on: soundOn.checked, volume: Number(soundVol.value) / 100 });
+    writeSoundPref({ on: sound.on, volume: sound.volume });
+    syncSoundControls();
+  };
+  soundOn.addEventListener("change", () => {
+    saveSound();
+    sound.unlock();
+    sound.click();
+  });
+  soundVol.addEventListener("input", () => {
+    saveSound();
+    sound.unlock();
+  });
+  soundVol.addEventListener("change", () => sound.tick(0.5));
+  syncSoundControls();
+
   if (session.phase === "hold") scheduleAnalysis();
   render();
 
   function onCard(index: number): void {
     if (session.phase !== "hold") return;
     session = toggleHold(session, index);
+    sound.hold((session.holds & (1 << index)) !== 0);
     render();
   }
 
@@ -192,6 +259,7 @@ export function mount(root: HTMLElement): void {
     if (!decision) return;
     if (!force && mode === "pause" && !decision.optimal && warnedMask !== session.holds) {
       warnedMask = session.holds;
+      sound.click();
       paused = true;
       status = "That hold gives up expected value";
       render();
@@ -203,6 +271,7 @@ export function mount(root: HTMLElement): void {
   function applyBest(): void {
     if (!analysis || session.phase !== "hold") return;
     session = setHolds(session, analysis.best.mask);
+    sound.hold(true);
     paused = true;
     status = "Best hold applied — DRAW when ready";
     render();
@@ -215,12 +284,14 @@ export function mount(root: HTMLElement): void {
       render();
       return;
     }
+    finishPayout(true);
     session = result.session;
     analysis = null;
     paused = false;
     warnedMask = null;
     review = null;
-    freshCards = true;
+    freshMask = 31;
+    playDeals(31);
     status = "Hold cards with 1–5, then DRAW";
     persist();
     render();
@@ -230,6 +301,8 @@ export function mount(root: HTMLElement): void {
   function executeDraw(decision: DecisionReview): void {
     const dealt = session.hand.slice();
     const wagered = session.bet;
+    const creditsBefore = session.credits;
+    const replaced = ~session.holds & 31;
     const result = draw(session);
     if (!result.ok) {
       status = "The deck ran out — deal a new hand";
@@ -252,7 +325,11 @@ export function mount(root: HTMLElement): void {
     analysis = null;
     paused = false;
     warnedMask = null;
-    freshCards = true;
+    freshMask = replaced;
+    const dealMs = playDeals(replaced);
+    if (result.payout > 0 && isPaying(result.category)) {
+      startPayout(result.payout, creditsBefore, dealMs + 140, result.category);
+    }
     review = mode === "off" ? null : { dealt, decision };
     status =
       result.payout > 0 && isPaying(result.category)
@@ -279,6 +356,7 @@ export function mount(root: HTMLElement): void {
   }
 
   function addCredits(amount: number): void {
+    finishPayout(false);
     session = setCredits(session, session.credits + amount);
     persist();
     status = `Added ${amount} credits`;
@@ -303,9 +381,8 @@ export function mount(root: HTMLElement): void {
       row.classList.toggle("lit", lit);
     }
     must("#status").textContent = status;
-    must("#credit").textContent = formatInt(session.credits);
+    setMeters();
     must("#bet").textContent = String(session.bet);
-    must("#win").textContent = formatInt(session.lastWin);
     must("#win-meter").classList.toggle("hot", session.lastWin > 0);
     must("#speed").setAttribute("aria-pressed", String(fast));
     must("#speed").textContent = fast ? "SPEED: FAST" : "SPEED";
@@ -333,6 +410,67 @@ export function mount(root: HTMLElement): void {
     root.querySelector(".cabinet")?.classList.toggle("has-coach", !coach.hidden);
   }
 
+  function setMeters(): void {
+    must("#credit").textContent = formatInt(shown ? shown.credit : session.credits);
+    must("#win").textContent = formatInt(shown ? shown.win : session.lastWin);
+  }
+
+  function betSound(prev: number, next: number): void {
+    // Coin-in dings for each credit added; a wrap back to 1 is a single ding.
+    sound.bet(next > prev ? prev : 0, next);
+  }
+
+  /** Deal ticks for the cards in `mask`, one after another to match the animation. Returns the sequence length in ms. */
+  function playDeals(mask: number): number {
+    const gap = fast ? 0.045 : DEAL_GAP_S;
+    let k = 0;
+    for (let i = 0; i < 5; i++) {
+      if (mask & (1 << i)) {
+        sound.deal(k * gap);
+        k++;
+      }
+    }
+    return Math.round(k * gap * 1000);
+  }
+
+  /** Count the WIN and CREDIT meters up with a tick per step, scaled and capped so even a royal takes about 3 seconds. */
+  function startPayout(win: number, creditBefore: number, delayMs: number, category: number): void {
+    const plan = payoutPlan(win);
+    if (plan.ticks === 0) return;
+    shown = { win: 0, credit: creditBefore };
+    setMeters();
+    sound.jingle(category, delayMs / 1000);
+    const interval = fast ? Math.round(plan.intervalMs * 0.5) : plan.intervalMs;
+    let n = 0;
+    const step = (): void => {
+      n++;
+      const value = meterAfter(win, plan, n);
+      shown = { win: value, credit: creditBefore + value };
+      sound.tick(n / plan.ticks);
+      if (n >= plan.ticks) {
+        payoutTimer = null;
+        shown = null;
+      } else {
+        payoutTimer = window.setTimeout(step, interval);
+      }
+      setMeters();
+    };
+    payoutTimer = window.setTimeout(step, delayMs);
+  }
+
+  /** Jump the meters to their final values (next bet, deal, tab hidden). `cut` also silences a running jingle. */
+  function finishPayout(cut: boolean): void {
+    if (payoutTimer !== null) {
+      window.clearTimeout(payoutTimer);
+      payoutTimer = null;
+    }
+    if (shown !== null) {
+      shown = null;
+      setMeters();
+    }
+    if (cut) sound.cut();
+  }
+
   function renderCards(): void {
     const hand = session.hand;
     const key = hand.length === 5 ? hand.join(",") : "backs";
@@ -343,13 +481,18 @@ export function mount(root: HTMLElement): void {
         ...ids.map((id, index) => {
           const slot = document.createElement("button");
           slot.type = "button";
-          slot.className = "card-slot" + (freshCards ? " fresh" : "");
+          const isFresh = (freshMask & (1 << index)) !== 0;
+          slot.className = "card-slot" + (isFresh ? " fresh" : "");
+          if (isFresh) {
+            const order = [0, 1, 2, 3, 4].filter((i) => i < index && (freshMask & (1 << i)) !== 0).length;
+            slot.style.setProperty("--d", `${(order * DEAL_GAP_S).toFixed(3)}s`);
+          }
           slot.dataset.index = String(index);
           slot.innerHTML = id === null ? backHTML() : faceHTML(id);
           return slot;
         }),
       );
-      freshCards = false;
+      freshMask = 0;
     }
     const best = paused && analysis ? analysis.best.mask : 0;
     [...cards.children].forEach((node, index) => {
@@ -528,7 +671,7 @@ function template(): string {
           <button type="button" id="bet-max" class="cab-btn yellow">BET MAX</button>
           <button type="button" id="deal" class="cab-btn yellow deal">DEAL</button>
         </div>
-        <p class="keys">1–5 hold a card · Space deals or draws · B bet one · M bet max</p>
+        <p class="keys">1–5 hold a card · Space deals or draws · B bet one · M bet max · S sound</p>
       </footer>
     </div>
     <dialog id="pays-dialog">
@@ -544,6 +687,11 @@ function template(): string {
         <label><input type="radio" name="mode" value="off" /> <span><strong>Off</strong><small>Just play. Mistakes are still recorded.</small></span></label>
         <label><input type="radio" name="mode" value="pause" /> <span><strong>Pause</strong><small>DRAW stops when the hold is short of the best expected value. Fix it, or draw anyway.</small></span></label>
         <label><input type="radio" name="mode" value="review" /> <span><strong>Review</strong><small>The draw goes through, then the best hold and the reason are shown.</small></span></label>
+      </div>
+      <h3>SOUND</h3>
+      <div class="sound-row">
+        <label><input type="checkbox" id="sound-on" /> <span>Sound effects</span></label>
+        <label class="vol"><span>Volume</span> <input type="range" id="sound-vol" min="0" max="100" step="5" aria-label="Volume" /></label>
       </div>
       <h3>BANKROLL</h3>
       <div class="stack">
