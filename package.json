@@ -8,6 +8,7 @@
     "build": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.engine.json --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:full": "vitest run --config vitest.full.config.ts",
     "test:watch": "vitest"
   },
   "devDependencies": {

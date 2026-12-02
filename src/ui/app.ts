@@ -23,13 +23,13 @@ import {
   suitOf,
   toggleHold,
   RANK_LABEL,
-  SUIT_LABEL,
   type Analysis,
   type CardId,
   type DecisionReview,
   type Session,
   type TrainerStats,
 } from "../engine";
+import { cardBackSVG, cardFaceSVG, ensureCardSprite } from "./cardArt";
 import { freshSave, loadSave, writeSave, type TrainerMode } from "./storage";
 
 const SUIT_NAME = ["clubs", "diamonds", "hearts", "spades"];
@@ -58,6 +58,9 @@ export function mount(root: HTMLElement): void {
   const coach = must("#coach");
   const settings = must("#settings") as HTMLDialogElement;
   const statsDialog = must("#stats-dialog") as HTMLDialogElement;
+  const paysDialog = must("#pays-dialog") as HTMLDialogElement;
+  let fast = false;
+  ensureCardSprite();
   buildPaytable(paytable);
 
   const onClick = (id: string, fn: () => void) => must(id).addEventListener("click", fn);
@@ -76,6 +79,16 @@ export function mount(root: HTMLElement): void {
     render();
   });
   onClick("#deal", () => onPrimary(false));
+  onClick("#see-pays", () => paysDialog.showModal());
+  onClick("#close-pays", () => paysDialog.close());
+  onClick("#speed", () => {
+    fast = !fast;
+    render();
+  });
+  must("#holds").addEventListener("click", (event) => {
+    const btn = (event.target as HTMLElement).closest("[data-hold]");
+    if (btn instanceof HTMLElement) onCard(Number(btn.dataset.hold));
+  });
   onClick("#menu", () => settings.showModal());
   onClick("#open-stats", () => openStats());
   onClick("#mode-pill", () => settings.showModal());
@@ -137,7 +150,7 @@ export function mount(root: HTMLElement): void {
   });
 
   window.addEventListener("keydown", (event) => {
-    if (settings.open || statsDialog.open) return;
+    if (settings.open || statsDialog.open || paysDialog.open) return;
     if (event.key >= "1" && event.key <= "5") {
       event.preventDefault();
       onCard(Number(event.key) - 1);
@@ -294,6 +307,9 @@ export function mount(root: HTMLElement): void {
     must("#bet").textContent = String(session.bet);
     must("#win").textContent = formatInt(session.lastWin);
     must("#win-meter").classList.toggle("hot", session.lastWin > 0);
+    must("#speed").setAttribute("aria-pressed", String(fast));
+    must("#speed").textContent = fast ? "SPEED: FAST" : "SPEED";
+    root.querySelector(".cabinet")?.classList.toggle("fast", fast);
     const dealBtn = must("#deal") as HTMLButtonElement;
     const betting = session.phase === "bet";
     (must("#bet-one") as HTMLButtonElement).disabled = !betting || session.credits < 1;
@@ -343,6 +359,13 @@ export function mount(root: HTMLElement): void {
       slot.classList.toggle("is-held", held);
       slot.classList.toggle("is-best", suggested);
       slot.disabled = session.phase !== "hold";
+      const holdBtn = root.querySelector<HTMLButtonElement>(`[data-hold="${index}"]`);
+      if (holdBtn) {
+        holdBtn.disabled = session.phase !== "hold";
+        holdBtn.classList.toggle("on", held);
+        holdBtn.classList.toggle("is-best", suggested);
+        holdBtn.setAttribute("aria-pressed", held ? "true" : "false");
+      }
       slot.setAttribute("aria-pressed", held ? "true" : "false");
       const id = hand[index];
       if (id !== undefined) {
@@ -480,24 +503,40 @@ function template(): string {
       <div class="glass">
         <div id="paytable" class="paytable" role="table" aria-label="Pay table"></div>
         <p id="status" class="status" aria-live="polite"></p>
-        <div id="cards" class="cards"></div>
+        <div id="cards" class="cards row5"></div>
         <section id="coach" class="coach" hidden aria-live="polite"></section>
+        <div class="readout" aria-label="Meters">
+          <div class="coin" title="Denomination: 1 credit" aria-label="Denomination 1">1</div>
+          <div class="reading bet"><em>BET</em><span id="bet">1</span></div>
+          <div class="reading win" id="win-meter"><em>WIN</em><span id="win">0</span></div>
+          <div class="reading credit"><em>CREDIT</em><span id="credit">0</span></div>
+        </div>
       </div>
       <footer class="controls">
-        <div class="meters">
-          <div class="meter"><span>CREDIT</span><strong id="credit">0</strong></div>
-          <div class="meter"><span>BET</span><strong id="bet">1</strong></div>
-          <div class="meter meter-win" id="win-meter"><span>WIN</span><strong id="win">0</strong></div>
-          <div class="meter"><span>DENOM</span><strong>1</strong></div>
+        <div id="holds" class="hold-row row5">
+          ${[0, 1, 2, 3, 4]
+            .map(
+              (i) =>
+                `<button type="button" class="cab-btn hold" data-hold="${i}" aria-label="Hold card ${i + 1}"><span class="go">HOLD</span><span class="cancel">CANCEL</span></button>`,
+            )
+            .join("")}
         </div>
-        <div class="buttons">
-          <button type="button" id="bet-one">BET ONE</button>
-          <button type="button" id="bet-max">BET MAX</button>
-          <button type="button" id="deal" class="deal">DEAL</button>
+        <div class="deck-row row5">
+          <button type="button" id="see-pays" class="cab-btn">SEE PAYS</button>
+          <button type="button" id="bet-one" class="cab-btn">BET ONE</button>
+          <button type="button" id="speed" class="cab-btn" aria-pressed="false">SPEED</button>
+          <button type="button" id="bet-max" class="cab-btn yellow">BET MAX</button>
+          <button type="button" id="deal" class="cab-btn yellow deal">DEAL</button>
         </div>
         <p class="keys">1–5 hold a card · Space deals or draws · B bet one · M bet max</p>
       </footer>
     </div>
+    <dialog id="pays-dialog">
+      <h2>SEE PAYS</h2>
+      <p class="fine">Full-pay 9/6 Jacks or Better. Bet 1 to 5 credits per hand. The royal flush pays 250 per credit, and 4,000 at 5 credits, which is why the best hold can change with the size of the bet.</p>
+      <p class="fine">Perfect play returns ${TEXTBOOK_RETURN_LABEL} at 5 credits and ${TEXTBOOK_RETURN_1_LABEL} at 1–4 credits.</p>
+      <div class="row-end"><button type="button" id="close-pays" class="action">CLOSE</button></div>
+    </dialog>
     <dialog id="settings">
       <h2>MENU</h2>
       <p class="fine">The trainer can be changed in the middle of a hand. Stats are kept in every mode.</p>
@@ -530,10 +569,6 @@ function template(): string {
 }
 
 function buildPaytable(host: HTMLElement): void {
-  const head = document.createElement("div");
-  head.className = "pay-head";
-  head.innerHTML = `<span></span>${[1, 2, 3, 4, 5].map((n) => `<span class="c${n}">${n}</span>`).join("")}`;
-  host.append(head);
   for (const row of PAYTABLE) {
     const line = document.createElement("div");
     line.className = "pay-row";
@@ -547,28 +582,16 @@ function buildPaytable(host: HTMLElement): void {
 }
 
 function faceHTML(id: CardId): string {
-  const rank = RANK_LABEL[rankOf(id)] ?? "?";
-  const suit = SUIT_LABEL[suitOf(id)] ?? "?";
-  const color = isRed(id) ? "red" : "black";
-  const ten = rank === "10" ? " ten" : "";
-  const face = rank === "J" || rank === "Q" || rank === "K";
-  const center = face
-    ? `<span class="medallion"><span>${rank}</span><span class="ms">${suit}</span></span>`
-    : `<span class="pip">${suit}</span>`;
   return `
     <span class="tag-row"><span class="tag tag-held">HELD</span><span class="tag tag-best">BEST</span></span>
-    <span class="playing-card ${color}">
-      <span class="corner top"><span class="r${ten}">${rank}</span><span class="s">${suit}</span></span>
-      ${center}
-      <span class="corner bottom"><span class="r${ten}">${rank}</span><span class="s">${suit}</span></span>
-    </span>
+    <span class="playing-card ${isRed(id) ? "red" : "black"}">${cardFaceSVG(rankOf(id), suitOf(id))}</span>
   `;
 }
 
 function backHTML(): string {
   return `
     <span class="tag-row"><span class="tag tag-held">HELD</span><span class="tag tag-best">BEST</span></span>
-    <span class="playing-card back"><span class="back-diamond"></span></span>
+    <span class="playing-card back">${cardBackSVG()}</span>
   `;
 }
 

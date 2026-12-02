@@ -19,7 +19,7 @@ npm run build
 npm run preview
 ```
 
-`npm test` includes an exact pass over all 2,598,960 deals. That pass is the check that optimal play returns 99.54% at five coins, and it takes a few minutes.
+`npm test` is the fast suite. `npm run test:full` also runs an exact pass over all 2,598,960 deals (tests/return.slow.test.ts). That pass is the check that optimal play returns 99.54% at five coins, and it takes a few minutes.
 
 ## Play
 
