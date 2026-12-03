@@ -1,4 +1,4 @@
-import { createSession, emptyStats, type Session, type TrainerStats } from "../engine";
+import { createSession, emptyStats, normalizeStats, type Session, type TrainerStats } from "../engine";
 import { normalizeSoundPref, type SoundPref } from "./soundPlan";
 
 export type TrainerMode = "off" | "pause" | "review";
@@ -16,8 +16,9 @@ export function loadSave(): SaveData | null {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
     const data = JSON.parse(raw) as Partial<SaveData>;
-    if (!data || !isSession(data.session) || !isMode(data.mode) || !isStats(data.stats)) return null;
-    return { session: data.session, mode: data.mode, stats: data.stats };
+    const stats = normalizeStats(data.stats);
+    if (!data || !isSession(data.session) || !isMode(data.mode) || !stats) return null;
+    return { session: data.session, mode: data.mode, stats };
   } catch {
     return null;
   }
@@ -63,21 +64,6 @@ function isCard(value: unknown): value is number {
   return Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 51;
 }
 
-function isStats(value: unknown): value is TrainerStats {
-  if (!value || typeof value !== "object") return false;
-  const s = value as TrainerStats;
-  return (
-    Number.isFinite(s.hands) &&
-    Number.isFinite(s.optimalHands) &&
-    Number.isFinite(s.evLost) &&
-    Number.isFinite(s.wagered) &&
-    Number.isFinite(s.playedEvSum) &&
-    Number.isFinite(s.optimalEvSum) &&
-    Number.isFinite(s.actualPayout) &&
-    !!s.situations &&
-    !!s.mistakes
-  );
-}
 
 const SOUND_KEY = "jacks-trainer.sound.v1";
 

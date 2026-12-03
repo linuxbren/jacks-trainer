@@ -15,7 +15,11 @@ import {
   isRed,
   payCredits,
   rankOf,
+  captureInitialPick,
+  emptyInitialPick,
+  markTrainerChose,
   recordDecision,
+  resolveInitialOptimal,
   reviewDecision,
   setCredits,
   setHolds,
@@ -45,6 +49,7 @@ export function mount(root: HTMLElement): void {
   let analysis: Analysis | null = null;
   let paused = false;
   let warnedMask: number | null = null;
+  let initialPick = emptyInitialPick();
   let review: { dealt: readonly CardId[]; decision: DecisionReview } | null = null;
   let confirmReset = false;
   // Bit i set = card i animates in (and gets its deal sound) the next time the cards are drawn.
@@ -257,6 +262,7 @@ export function mount(root: HTMLElement): void {
     }
     const decision = ensureDecision();
     if (!decision) return;
+    initialPick = captureInitialPick(initialPick, decision.optimal);
     if (!force && mode === "pause" && !decision.optimal && warnedMask !== session.holds) {
       warnedMask = session.holds;
       sound.click();
@@ -270,6 +276,7 @@ export function mount(root: HTMLElement): void {
 
   function applyBest(): void {
     if (!analysis || session.phase !== "hold") return;
+    initialPick = markTrainerChose(initialPick);
     session = setHolds(session, analysis.best.mask);
     sound.hold(true);
     paused = true;
@@ -289,6 +296,7 @@ export function mount(root: HTMLElement): void {
     analysis = null;
     paused = false;
     warnedMask = null;
+    initialPick = emptyInitialPick();
     review = null;
     freshMask = 31;
     playDeals(31);
@@ -314,6 +322,7 @@ export function mount(root: HTMLElement): void {
       playedEv: decision.player.expectedCredits,
       optimalEv: decision.best.expectedCredits,
       optimal: decision.optimal,
+      initialOptimal: resolveInitialOptimal(initialPick, decision.optimal),
       evLost: decision.evGap,
       playedId: decision.player.shape.id,
       playedLabel: decision.player.shape.label,
@@ -325,6 +334,7 @@ export function mount(root: HTMLElement): void {
     analysis = null;
     paused = false;
     warnedMask = null;
+    initialPick = emptyInitialPick();
     freshMask = replaced;
     const dealMs = playDeals(replaced);
     if (result.payout > 0 && isPaying(result.category)) {
@@ -577,28 +587,37 @@ export function mount(root: HTMLElement): void {
     const body = must("#stats-body");
     const summary = summarizeStats(stats);
     if (summary.hands === 0) {
-      body.innerHTML = `<p class="fine">Play a hand and the record will show up here. Every draw is scored, including when the trainer is off. A tie with the best hold counts as optimal.</p>`;
+      body.innerHTML = `<p class="fine">Play a hand and the record will show up here. Every draw is scored, including when the trainer is off. A tie with the best hold counts as optimal. First try is the hold when you first press DRAW, before a Pause warning or Apply best hold.</p>`;
     } else {
       const points = summary.returnGivenUp * 100;
+      const firstTry =
+        summary.initialHands === 0
+          ? "First-try stats will appear after the next hand. First try is the hold when you first press DRAW, before a Pause warning or Apply best hold. Fixing it afterwards still counts as a first-try miss. A tie with the best hold counts as perfect."
+          : summary.initialHands < summary.hands
+            ? `First-try stats cover ${formatInt(summary.initialHands)} of these ${formatInt(summary.hands)} hands; earlier hands were played before this was tracked. First try is the hold when you first press DRAW, before a Pause warning or Apply best hold.`
+            : "First try is the hold when you first press DRAW, before a Pause warning or Apply best hold. Fixing it afterwards still counts as a first-try miss. A tie with the best hold counts as perfect.";
       body.innerHTML = `
         <div class="stat-grid">
           <div class="stat"><span>OPTIMAL HOLDS</span><strong>${pct(summary.optimalPct, 1)}</strong></div>
           <div class="stat"><span>HANDS</span><strong>${summary.optimalHands} / ${summary.hands}</strong></div>
+          <div class="stat"><span>FIRST-TRY OPTIMAL</span><strong>${summary.initialHands ? pct(summary.initialOptimalPct, 1) : "—"}</strong></div>
+          <div class="stat"><span>FIRST-TRY MISSES</span><strong>${summary.initialHands ? formatInt(summary.initialMisses) : "—"}</strong></div>
           <div class="stat"><span>EV LOST</span><strong>${formatEv(summary.evLost)}</strong></div>
           <div class="stat"><span>EV LOST / HAND</span><strong>${formatEv(summary.evLostPerHand)}</strong></div>
           <div class="stat"><span>YOUR EV RETURN</span><strong>${pct(summary.playedReturn)}</strong></div>
           <div class="stat"><span>OPTIMAL ON THESE BETS</span><strong>${pct(summary.optimalReturn)}</strong></div>
         </div>
-        <p class="fine">Mistakes cost ${points.toFixed(2)} percentage points of return (${formatEv(summary.evLost)} credits on ${formatInt(summary.wagered)} wagered). Perfect play returns ${TEXTBOOK_RETURN_LABEL} at 5 coins and ${TEXTBOOK_RETURN_1_LABEL} at 1–4 coins. The optimal figure above is this session's cards, not that long-run average. Actual credits paid: ${formatInt(stats.actualPayout)} (${pct(summary.actualReturn)}), which is luck around the expected value.</p>
+        <p class="fine">Mistakes cost ${points.toFixed(2)} percentage points of return (${formatEv(summary.evLost)} credits on ${formatInt(summary.wagered)} wagered). Perfect play returns ${TEXTBOOK_RETURN_LABEL} at 5 coins and ${TEXTBOOK_RETURN_1_LABEL} at 1–4 coins. The optimal figure above is this session's cards, not that long-run average. Actual credits paid: ${formatInt(stats.actualPayout)} (${pct(summary.actualReturn)}), which is luck around the expected value. ${firstTry}</p>
         <h3>Where the value goes</h3>
         ${
           summary.situations.length
-            ? `<table class="leaks"><thead><tr><th>SITUATION</th><th>DEALT</th><th>MISSED</th><th>EV LOST</th></tr></thead><tbody>
+            ? `<table class="leaks"><thead><tr><th>SITUATION</th><th>DEALT</th><th>MISSED</th><th>FIRST MISS</th><th>EV LOST</th></tr></thead><tbody>
               ${summary.situations
                 .map((row) => {
                   const missed = row.faced - row.optimal;
                   const rate = row.faced ? missed / row.faced : 0;
-                  return `<tr><td>${esc(row.label)}<div class="bar"><i style="width:${Math.round(rate * 100)}%"></i></div></td><td>${row.faced}</td><td>${missed}</td><td>${formatEv(row.evLost)}</td></tr>`;
+                  const firstMiss = row.initialFaced ? String(row.initialFaced - row.initialOptimal) : "—";
+                  return `<tr><td>${esc(row.label)}<div class="bar"><i style="width:${Math.round(rate * 100)}%"></i></div></td><td>${row.faced}</td><td>${missed}</td><td>${firstMiss}</td><td>${formatEv(row.evLost)}</td></tr>`;
                 })
                 .join("")}
             </tbody></table>`

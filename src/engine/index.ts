@@ -78,13 +78,19 @@ export {
 } from "./session";
 export {
   emptyStats,
+  emptyInitialPick,
+  captureInitialPick,
+  markTrainerChose,
+  resolveInitialOptimal,
   recordDecision,
+  normalizeStats,
   summarizeStats,
   type TrainerStats,
   type DecisionRecord,
   type StatsSummary,
   type SituationStat,
   type MistakeStat,
+  type InitialPick,
 } from "./stats";
 export { canonicalKey, computeReturns, type ReturnReport } from "./return";
 export { isJacksOrBetter, isHighRank } from "./ranks";
