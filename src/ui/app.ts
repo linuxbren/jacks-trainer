@@ -663,10 +663,12 @@ function template(): string {
         </div>
       </header>
       <div class="glass">
-        <div id="paytable" class="paytable" role="table" aria-label="Pay table"></div>
+        <div class="screen-top">
+          <div id="paytable" class="paytable" role="table" aria-label="Pay table"></div>
+          <section id="coach" class="coach" hidden aria-live="polite"></section>
+        </div>
         <p id="status" class="status" aria-live="polite"></p>
         <div id="cards" class="cards row5"></div>
-        <section id="coach" class="coach" hidden aria-live="polite"></section>
         <div class="readout" aria-label="Meters">
           <div class="coin" title="Denomination: 1 credit" aria-label="Denomination 1">1</div>
           <div class="reading bet"><em>BET</em><span id="bet">1</span></div>

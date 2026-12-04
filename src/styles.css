@@ -105,8 +105,6 @@ button, input { font-family: inherit; }
   --col: min(calc((100% - 4 * var(--gap)) / 5), calc(var(--card-h) * 5 / 7));
 }
 
-.cabinet.has-coach { --card-h: clamp(104px, calc(100dvh - 800px), 200px); }
-
 .row5 {
   display: grid;
   grid-template-columns: repeat(5, var(--col));
@@ -129,9 +127,18 @@ button, input { font-family: inherit; }
   box-shadow: 0 0 0 2px #5a6275, inset 0 0 28px rgba(0, 0, 20, 0.45);
 }
 
+.screen-top {
+  position: relative;
+  flex: 1 1 auto;
+  /* min-height stays auto so a short screen cannot collapse the pay table (and the hint) to 0. */
+  display: flex;
+  flex-direction: column;
+  margin: 8px calc(var(--edge) * -1) 0;
+}
+
 .paytable {
   flex-shrink: 0;
-  margin: 8px calc(var(--edge) * -1) 0;
+  margin: 0;
   background: linear-gradient(180deg, #0a1580, #060c58);
   border-top: 2px solid #8fa4ff;
   border-bottom: 2px solid #8fa4ff;
@@ -184,8 +191,11 @@ button, input { font-family: inherit; }
 
 .status {
   min-height: 1.3em;
-  margin: auto 4px 0;
+  margin: 6px 4px 0;
   text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   letter-spacing: 0.08em;
   font-weight: 600;
   font-size: clamp(14px, 2vw, 20px);
@@ -284,7 +294,7 @@ button, input { font-family: inherit; }
   grid-template-columns: auto 1fr 1fr 1fr;
   align-items: center;
   gap: clamp(4px, 1.4vw, 16px);
-  margin: auto 0 0;
+  margin: 8px 0 0;
   padding: 6px 0 0;
 }
 
@@ -327,18 +337,21 @@ button, input { font-family: inherit; }
 
 .coach[hidden] { display: none !important; }
 
+/* Overlay the pay table and the unused space above the cards, never the cards themselves. */
 .coach {
-  min-height: 150px;
-  margin: 4px 2px 6px;
-  flex: 1 1 auto;
-  background: rgba(6, 16, 40, 0.88);
-  border: 1px solid rgba(255, 229, 102, 0.45);
-  border-radius: 10px;
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  margin: 0;
+  background: #0a1430;
+  border: 1px solid rgba(255, 229, 102, 0.55);
+  border-radius: 0 0 10px 10px;
   color: #fff6d4;
   display: flex;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
 }
 
 .coach-fixed {
@@ -349,7 +362,7 @@ button, input { font-family: inherit; }
 .coach-body {
   overflow: auto;
   flex: 1 1 auto;
-  padding: 4px 12px 0;
+  padding: 8px 12px 6px;
   min-height: 0;
 }
 
@@ -368,7 +381,7 @@ button, input { font-family: inherit; }
 
 .coach h2 {
   margin: 0 0 2px;
-  font-size: 16px;
+  font-size: clamp(14px, 2.2vw, 16px);
   letter-spacing: 0.08em;
 }
 
@@ -376,8 +389,8 @@ button, input { font-family: inherit; }
 .coach.bad h2 { color: #ffb0a4; }
 
 .rule {
-  margin: 0 0 8px;
-  font-size: 16px;
+  margin: 0 0 6px;
+  font-size: clamp(13px, 2.2vw, 16px);
   color: var(--gold);
 }
 
@@ -630,16 +643,11 @@ table.leaks th { letter-spacing: 0.08em; font-size: 11px; color: #c8a25a; }
 
 dialog .row-end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 
-.has-coach .pay-row span { line-height: 18px; font-size: 13px; }
-.has-coach .glass { padding-bottom: 4px; }
-.has-coach .keys { display: none; }
-.has-coach .topbar { padding-bottom: 4px; }
-
 @media (max-width: 720px) {
   .cabinet { padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
   .title-block p { letter-spacing: 0.16em; font-size: 11px; }
   .keys { display: none; }
-  .holds-compare { grid-template-columns: 1fr; }
+  .holds-compare { grid-template-columns: 1fr 1fr; }
   .stat-grid { grid-template-columns: 1fr; }
   .pay-row span { padding-right: 4px; }
   .readout { grid-template-columns: auto 1fr 1fr 1.2fr; }
@@ -647,6 +655,23 @@ dialog .row-end { display: flex; justify-content: flex-end; gap: 8px; margin-top
 
 @media (max-height: 820px) {
   .title-block h1 { font-size: 28px; }
+}
+
+@media (max-height: 520px) {
+  .cabinet { padding: 4px 8px calc(4px + env(safe-area-inset-bottom)); }
+  .topbar { padding: 0 4px 4px; }
+  .title-block h1 { font-size: 22px; }
+  .title-block p { font-size: 10px; }
+  .pay-row span { line-height: 13px; font-size: 11px; }
+  .status { margin-top: 2px; font-size: 13px; }
+  .readout { margin-top: 2px; padding-top: 0; }
+  .reading { font-size: 16px; }
+  .coin { width: 28px; }
+  .controls { margin-top: 4px; padding: 6px 8px; }
+  .cab-btn { height: 34px; font-size: 11px; }
+  .cab-btn.hold { height: 32px; }
+  .keys { display: none; }
+  .tag-row { height: 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
