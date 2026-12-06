@@ -420,6 +420,18 @@ button, input { font-family: inherit; }
   margin: 0 0 6px;
   font-size: clamp(13px, 2.2vw, 16px);
   color: var(--gold);
+  font-variant-emoji: text;
+}
+
+/* Same marks as the compare columns: Oswald has no suit glyphs, so iOS would draw emoji. */
+.rule .hold-card {
+  font-family: var(--font-digital);
+  font-variant-emoji: text;
+}
+.rule .hold-card .suit {
+  font-family: "Noto Sans Symbols", "Apple Symbols", "Segoe UI Symbol", "DejaVu Sans", sans-serif;
+  font-style: normal;
+  font-variant-emoji: text;
 }
 
 .holds-compare {

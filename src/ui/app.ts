@@ -34,7 +34,6 @@ import {
   suitOf,
   toggleHold,
   RANK_LABEL,
-  SUIT_LABEL,
   type Analysis,
   type CardId,
   type DecisionReview,
@@ -48,6 +47,7 @@ import { Sound } from "./sound";
 import { canSkipPayout, meterAfter, payoutLock, payoutPlan, PAYOUT_FAILSAFE_MS, shouldUnlockOnPageshow, shouldUnlockOnVisible } from "./soundPlan";
 import { emptyRecap, recapText, recordRecap, type Recap } from "./recap";
 import { holdPrompt, isTouchDevice } from "./touch";
+import { holdCardsHTML, ruleHTML } from "./cardMarks";
 import {
   freshSave,
   loadRecap,
@@ -831,7 +831,7 @@ export function mount(root: HTMLElement): void {
     const html = `
       <div class="coach-body">
         <h2>${esc(decision.headline)}</h2>
-        <p class="rule">${esc(decision.rule)}</p>
+        <p class="rule">${ruleHTML(decision.rule, decision.best.heldIds)}</p>
         ${compare}
         <p class="reason">${esc(decision.reason)}</p>
         ${gap}
@@ -1065,20 +1065,6 @@ function backHTML(index: number): string {
     <span class="tag-row"><span class="tag tag-held">HELD</span><span class="tag tag-best">BEST</span></span>
     <span class="playing-card back">${cardBackSVG(index)}</span>
   `;
-}
-
-/** Text presentation for a suit symbol so iOS does not swap in a color emoji. */
-const TEXT_VS = "\uFE0E";
-
-function holdCardsHTML(ids: readonly CardId[]): string {
-  if (ids.length === 0) return "Discard all";
-  return ids
-    .map((id) => {
-      const rank = esc(RANK_LABEL[rankOf(id)] ?? "?");
-      const suit = esc(`${SUIT_LABEL[suitOf(id)] ?? "?"}${TEXT_VS}`);
-      return `<span class="hold-card">${rank}<span class="suit">${suit}</span></span>`;
-    })
-    .join(" ");
 }
 
 function compareBlock(title: string, hold: DecisionReview["player"], kind: "player" | "best" = "player"): string {
