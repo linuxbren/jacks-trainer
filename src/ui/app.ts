@@ -428,7 +428,6 @@ export function mount(root: HTMLElement): void {
     if (modeInput) modeInput.checked = true;
     renderCards();
     renderCoach();
-    root.querySelector(".cabinet")?.classList.toggle("has-coach", !coach.hidden);
   }
 
   function setMeters(): void {
@@ -574,20 +573,47 @@ export function mount(root: HTMLElement): void {
     });
   }
 
+  /** Quiet state: mode name, a one-line hint, and a mini session line. */
+  function renderCoachIdle(): void {
+    const summary = summarizeStats(stats);
+    const name = mode === "off" ? "TRAINER OFF" : mode === "pause" ? "TRAINER PAUSE" : "TRAINER REVIEW";
+    const hint =
+      mode === "off"
+        ? "Just play. Every hand is still scored."
+        : mode === "pause"
+          ? "DRAW stops if your hold gives up value."
+          : "Draws go through; misses are explained after.";
+    const line = summary.hands
+      ? `<span><b>${formatInt(summary.hands)}</b> hands</span><span><b>${pct(summary.optimalPct, 0)}</b> optimal</span>${
+          summary.initialHands ? `<span><b>${pct(summary.initialOptimalPct, 0)}</b> first try</span>` : ""
+        }<span><b>${formatEv(summary.evLost)}</b> EV lost</span>`
+      : `<span>No hands scored yet</span>`;
+    coach.classList.add("idle");
+    coach.classList.remove("good", "bad");
+    coach.innerHTML = `
+      <div class="coach-body">
+        <h2>${name}</h2>
+        <p class="rule">${hint}</p>
+        <p class="session">${line}</p>
+        <p class="keys">Keys: 1–5 hold · Space deal/draw · B bet one · M bet max · S sound</p>
+      </div>
+    `;
+  }
+
   function renderCoach(): void {
     const live = paused && analysis && session.phase === "hold" ? reviewDecision(analysis, session.holds) : null;
     const decision = live ?? (session.phase === "bet" ? review?.decision ?? null : null);
     const dealt = live ? session.hand : review?.dealt;
-    // Show the overlay only for a suboptimal hold (Pause intercept or a Review miss).
-    // A perfect or equal-EV hold is still recorded in the stats, but gets no panel.
+    // The trainer panel is always present. It shows the verdict only for a suboptimal hold
+    // (Pause intercept or a Review miss). A perfect or equal-EV hold is still recorded in the
+    // stats, but the panel goes quiet instead of announcing it.
     if (!decision || !dealt || decision.optimal || (session.phase === "bet" && mode === "off")) {
-      coach.hidden = true;
-      coach.innerHTML = "";
+      renderCoachIdle();
       return;
     }
-    coach.hidden = false;
-    coach.classList.toggle("good", decision.optimal);
-    coach.classList.toggle("bad", !decision.optimal);
+    coach.classList.remove("idle");
+    coach.classList.remove("good");
+    coach.classList.add("bad");
     const actions = live
       ? `<div class="coach-actions">
           <button type="button" data-action="apply">APPLY BEST HOLD</button>
@@ -710,38 +736,37 @@ function template(): string {
           <button type="button" id="menu" class="menu-btn">MENU</button>
         </div>
       </header>
-      <div class="glass">
-        <div class="screen-top">
+      <div class="machine">
+        <div class="glass">
           <div id="paytable" class="paytable" role="table" aria-label="Pay table"></div>
-          <section id="coach" class="coach" hidden aria-live="polite"></section>
+          <p id="status" class="status" aria-live="polite"></p>
+          <div id="cards" class="cards row5"></div>
+          <div class="readout" aria-label="Meters">
+            <div class="coin" title="Denomination: 1 credit" aria-label="Denomination 1">1</div>
+            <div class="reading bet"><em>BET</em><span id="bet">1</span></div>
+            <div class="reading win" id="win-meter"><em>WIN</em><span id="win">0</span></div>
+            <div class="reading credit"><em>CREDIT</em><span id="credit">0</span></div>
+          </div>
         </div>
-        <p id="status" class="status" aria-live="polite"></p>
-        <div id="cards" class="cards row5"></div>
-        <div class="readout" aria-label="Meters">
-          <div class="coin" title="Denomination: 1 credit" aria-label="Denomination 1">1</div>
-          <div class="reading bet"><em>BET</em><span id="bet">1</span></div>
-          <div class="reading win" id="win-meter"><em>WIN</em><span id="win">0</span></div>
-          <div class="reading credit"><em>CREDIT</em><span id="credit">0</span></div>
-        </div>
+        <footer class="controls">
+          <div id="holds" class="hold-row row5">
+            ${[0, 1, 2, 3, 4]
+              .map(
+                (i) =>
+                  `<button type="button" class="cab-btn hold" data-hold="${i}" aria-label="Hold card ${i + 1}"><span class="go">HOLD</span><span class="cancel">CANCEL</span></button>`,
+              )
+              .join("")}
+          </div>
+          <div class="deck-row row5">
+            <button type="button" id="see-pays" class="cab-btn">SEE PAYS</button>
+            <button type="button" id="bet-one" class="cab-btn">BET ONE</button>
+            <button type="button" id="speed" class="cab-btn" aria-pressed="false">SPEED</button>
+            <button type="button" id="bet-max" class="cab-btn yellow">BET MAX</button>
+            <button type="button" id="deal" class="cab-btn yellow deal">DEAL</button>
+          </div>
+        </footer>
       </div>
-      <footer class="controls">
-        <div id="holds" class="hold-row row5">
-          ${[0, 1, 2, 3, 4]
-            .map(
-              (i) =>
-                `<button type="button" class="cab-btn hold" data-hold="${i}" aria-label="Hold card ${i + 1}"><span class="go">HOLD</span><span class="cancel">CANCEL</span></button>`,
-            )
-            .join("")}
-        </div>
-        <div class="deck-row row5">
-          <button type="button" id="see-pays" class="cab-btn">SEE PAYS</button>
-          <button type="button" id="bet-one" class="cab-btn">BET ONE</button>
-          <button type="button" id="speed" class="cab-btn" aria-pressed="false">SPEED</button>
-          <button type="button" id="bet-max" class="cab-btn yellow">BET MAX</button>
-          <button type="button" id="deal" class="cab-btn yellow deal">DEAL</button>
-        </div>
-        <p class="keys">1–5 hold a card · Space deals or draws · B bet one · M bet max · S sound</p>
-      </footer>
+      <section id="coach" class="coach idle" aria-live="polite" aria-label="Trainer"></section>
     </div>
     <dialog id="pays-dialog">
       <h2>SEE PAYS</h2>

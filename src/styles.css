@@ -41,9 +41,16 @@ button, input { font-family: inherit; }
   height: 100dvh;
   max-height: 100dvh;
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  padding: 14px 14px calc(12px + env(safe-area-inset-bottom));
+  /* Top bar, machine zone (2/3), trainer zone (1/3). Card size is derived from the machine zone. */
+  display: grid;
+  grid-template-rows: auto minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 8px;
+  padding:
+    max(10px, env(safe-area-inset-top))
+    max(14px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom))
+    max(14px, env(safe-area-inset-left));
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 80px),
     linear-gradient(180deg, #0c2a62, var(--cabinet) 140px);
@@ -97,11 +104,20 @@ button, input { font-family: inherit; }
 .pill.mode-review { color: #d8ffe4; border-color: #5dce86; }
 
 /* ---- Machine screen (IGT Game King style) ---- */
-.cabinet {
+/*
+ * The machine zone is a size container, so everything inside it scales from the zone's own
+ * height (cqh) and the viewport width, never from the viewport height or the trainer panel.
+ */
+.machine {
+  container-type: size;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
   --gap: clamp(4px, 1vw, 12px);
   --edge: clamp(6px, 1.4vw, 14px);
-  /* Width of one card column: an even fifth of the row, capped by the height left for the cards. */
-  --card-h: clamp(96px, calc(100dvh - 700px), 330px);
+  --card-h: clamp(56px, 24cqh, 330px);
+  /* Width of one card column: an even fifth of the row, capped by the height budget for cards. */
   --col: min(calc((100% - 4 * var(--gap)) / 5), calc(var(--card-h) * 5 / 7));
 }
 
@@ -118,7 +134,7 @@ button, input { font-family: inherit; }
   display: flex;
   flex-direction: column;
   min-height: 0;
-  overflow: hidden auto;
+  overflow: hidden;
   border-radius: 10px;
   padding: 0 var(--edge) 6px;
   background:
@@ -127,18 +143,9 @@ button, input { font-family: inherit; }
   box-shadow: 0 0 0 2px #5a6275, inset 0 0 28px rgba(0, 0, 20, 0.45);
 }
 
-.screen-top {
-  position: relative;
-  flex: 1 1 auto;
-  /* min-height stays auto so a short screen cannot collapse the pay table (and the hint) to 0. */
-  display: flex;
-  flex-direction: column;
-  margin: 8px calc(var(--edge) * -1) 0;
-}
-
 .paytable {
   flex-shrink: 0;
-  margin: 0;
+  margin: 8px calc(var(--edge) * -1) 0;
   background: linear-gradient(180deg, #0a1580, #060c58);
   border-top: 2px solid #8fa4ff;
   border-bottom: 2px solid #8fa4ff;
@@ -156,8 +163,8 @@ button, input { font-family: inherit; }
   font-variant-numeric: tabular-nums;
   padding: 0 clamp(6px, 1.6vw, 18px) 0 0;
   font-weight: 600;
-  line-height: clamp(17px, min(5vw, calc((100dvh - 560px) / 9)), 29px);
-  font-size: clamp(11px, min(3.1vw, calc((100dvh - 560px) / 11)), 24px);
+  line-height: clamp(12px, min(5vw, 3.3cqh), 29px);
+  font-size: clamp(10px, min(3.1vw, 2.6cqh), 24px);
   letter-spacing: 0.03em;
   color: #ffe83a;
   text-shadow: 1px 1px 0 #000;
@@ -191,14 +198,14 @@ button, input { font-family: inherit; }
 
 .status {
   min-height: 1.3em;
-  margin: 6px 4px 0;
+  margin: auto 4px 0;
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   letter-spacing: 0.08em;
   font-weight: 600;
-  font-size: clamp(14px, 2vw, 20px);
+  font-size: clamp(12px, min(2vw, 3.6cqh), 20px);
   color: #fff;
   text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
 }
@@ -227,7 +234,7 @@ button, input { font-family: inherit; }
 .card-slot:disabled { cursor: default; }
 
 .tag-row {
-  height: clamp(16px, 2.6vw, 28px);
+  height: clamp(14px, min(2.6vw, 3.2cqh), 28px);
   width: 100%;
   display: grid;
   place-items: center;
@@ -244,7 +251,7 @@ button, input { font-family: inherit; }
 
 /* HELD: yellow arcade text over the card, like the real machine. */
 .tag-held {
-  font-size: clamp(13px, 2.6vw, 26px);
+  font-size: clamp(11px, min(2.6vw, 3.2cqh), 26px);
   color: #ffe83a;
   -webkit-text-stroke: 0.14em #000;
   paint-order: stroke fill;
@@ -294,13 +301,13 @@ button, input { font-family: inherit; }
   grid-template-columns: auto 1fr 1fr 1fr;
   align-items: center;
   gap: clamp(4px, 1.4vw, 16px);
-  margin: 8px 0 0;
+  margin: auto 0 0;
   padding: 6px 0 0;
 }
 
 .coin {
   margin-right: 6px;
-  width: clamp(30px, 5.4vw, 48px);
+  width: clamp(24px, min(5.4vw, 8cqh), 48px);
   aspect-ratio: 1;
   border-radius: 50%;
   display: grid;
@@ -319,7 +326,7 @@ button, input { font-family: inherit; }
   gap: 0.4em;
   min-width: 0;
   font-weight: 700;
-  font-size: clamp(15px, 3.4vw, 30px);
+  font-size: clamp(14px, min(3.4vw, 5.4cqh), 30px);
   letter-spacing: 0.04em;
   white-space: nowrap;
   color: #ffd21a;
@@ -335,24 +342,37 @@ button, input { font-family: inherit; }
 
 @keyframes winPulse { 50% { color: #fff; } }
 
-.coach[hidden] { display: none !important; }
-
-/* Overlay the pay table and the unused space above the cards, never the cards themselves. */
+/* Trainer zone: a permanent bordered panel under the machine. It never overlays anything. */
 .coach {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
+  position: relative;
+  grid-row: 3;
+  min-height: 0;
+  min-width: 0;
   margin: 0;
   background: #0a1430;
-  border: 1px solid rgba(255, 229, 102, 0.55);
-  border-radius: 0 0 10px 10px;
+  border: 2px solid rgba(255, 229, 102, 0.45);
+  border-radius: 10px;
   color: #fff6d4;
   display: flex;
   flex-direction: column;
-  min-height: 0;
   overflow: hidden;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
 }
+
+.coach.idle { border-color: rgba(143, 164, 255, 0.35); }
+
+.coach.idle h2 { color: var(--gold); }
+
+.coach .session {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 8px 0 0;
+  font-family: var(--font-digital);
+  font-size: 13px;
+  color: #c9d3f5;
+}
+
+.coach .session b { color: var(--gold); font-weight: 400; }
 
 .coach-fixed {
   flex-shrink: 0;
@@ -482,7 +502,7 @@ button, input { font-family: inherit; }
 /* ---- Button deck ---- */
 .controls {
   margin-top: 8px;
-  padding: 10px var(--edge) 10px;
+  padding: clamp(6px, 1.8cqh, 10px) var(--edge);
   background:
     repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 2px, transparent 2px 4px),
     linear-gradient(180deg, #2b2e35, #14161b);
@@ -491,12 +511,12 @@ button, input { font-family: inherit; }
   box-shadow: 0 0 0 2px #3a3e48, inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
-.hold-row { margin-bottom: clamp(6px, 1.2vw, 10px); }
+.hold-row { margin-bottom: clamp(5px, min(1.2vw, 1.4cqh), 10px); }
 
 .cab-btn {
   appearance: none;
   min-width: 0;
-  height: clamp(40px, 6.4vw, 58px);
+  height: clamp(26px, min(6.4vw, 7.6cqh), 58px);
   border-radius: 8px;
   border: 1px solid #1a1c20;
   background: linear-gradient(180deg, #eceef1 0%, #b7bcc4 55%, #8f959e 100%);
@@ -524,7 +544,7 @@ button, input { font-family: inherit; }
   border-color: #6a4a00;
 }
 
-.cab-btn.hold { height: clamp(36px, 5.6vw, 50px); }
+.cab-btn.hold { height: clamp(28px, min(5.6vw, 6.6cqh), 50px); }
 .cab-btn.hold .cancel { display: none; }
 .cab-btn.hold.on {
   background: linear-gradient(180deg, #fff39a 0%, #ffd21f 55%, #e0a100 100%);
@@ -535,13 +555,15 @@ button, input { font-family: inherit; }
 .cab-btn.hold.is-best:not(.on) { outline: 3px solid var(--gold); outline-offset: 1px; }
 .cab-btn:focus-visible, .card-slot:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 
-.keys {
+.coach .keys {
   margin: 8px 0 0;
-  text-align: center;
-  color: #9aa0ab;
+  color: #8b95b8;
   font-size: 12px;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
 }
+
+/* Keyboard shortcuts only make sense with a keyboard. */
+@media (pointer: coarse) { .coach .keys { display: none; } }
 
 dialog {
   border: 2px solid var(--gold-deep);
@@ -644,9 +666,14 @@ table.leaks th { letter-spacing: 0.08em; font-size: 11px; color: #c8a25a; }
 dialog .row-end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 
 @media (max-width: 720px) {
-  .cabinet { padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
+  .cabinet {
+    padding:
+      max(8px, env(safe-area-inset-top))
+      max(8px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
+  }
   .title-block p { letter-spacing: 0.16em; font-size: 11px; }
-  .keys { display: none; }
   .holds-compare { grid-template-columns: 1fr 1fr; }
   .stat-grid { grid-template-columns: 1fr; }
   .pay-row span { padding-right: 4px; }
@@ -657,21 +684,39 @@ dialog .row-end { display: flex; justify-content: flex-end; gap: 8px; margin-top
   .title-block h1 { font-size: 28px; }
 }
 
+/*
+ * Landscape phones (short and wide): the trainer becomes a fixed-width right-hand column, so the
+ * machine keeps the full height and the same card size whether or not a hint is showing.
+ */
 @media (max-height: 520px) {
-  .cabinet { padding: 4px 8px calc(4px + env(safe-area-inset-bottom)); }
-  .topbar { padding: 0 4px 4px; }
-  .title-block h1 { font-size: 22px; }
-  .title-block p { font-size: 10px; }
-  .pay-row span { line-height: 13px; font-size: 11px; }
-  .status { margin-top: 2px; font-size: 13px; }
-  .readout { margin-top: 2px; padding-top: 0; }
-  .reading { font-size: 16px; }
-  .coin { width: 28px; }
-  .controls { margin-top: 4px; padding: 6px 8px; }
-  .cab-btn { height: 34px; font-size: 11px; }
-  .cab-btn.hold { height: 32px; }
-  .keys { display: none; }
-  .tag-row { height: 16px; }
+  .cabinet {
+    grid-template-columns: minmax(0, 1fr) clamp(230px, 34vw, 340px);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 8px;
+    row-gap: 4px;
+    padding:
+      max(4px, env(safe-area-inset-top))
+      max(8px, env(safe-area-inset-right))
+      max(4px, env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
+  }
+  .topbar { grid-column: 1 / -1; padding: 0 4px 2px; }
+  .machine { grid-row: 2; grid-column: 1; --card-h: clamp(48px, 22cqh, 330px); }
+  .coach { grid-row: 2; grid-column: 2; }
+  .title-block h1 { font-size: 20px; line-height: 1; }
+  .title-block p { display: none; }
+  .topbar { padding-bottom: 0; }
+  .topbar .pill, .topbar .ghost, .topbar .menu-btn { padding-top: 3px; padding-bottom: 3px; }
+  .paytable { margin-top: 3px; }
+  .status { font-size: 12px; min-height: 1.1em; }
+  .readout { padding-top: 0; }
+  .reading { font-size: 15px; }
+  .coin { width: 24px; font-size: 12px; margin-right: 2px; box-shadow: 0 0 0 1px #7a4b00, 0 0 0 2px #ffe66b; }
+  .controls { margin-top: 4px; padding: 5px var(--edge); }
+  .cab-btn { font-size: 10px; }
+  .hold-row { margin-bottom: 4px; }
+  .tag-row { height: 14px; }
+  .tag-held { font-size: 11px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
