@@ -38,7 +38,6 @@ import { cardBackSVG, cardFaceSVG, ensureCardSprite } from "./cardArt";
 import { Sound } from "./sound";
 import { canSkipPayout, meterAfter, payoutLock, payoutPlan, PAYOUT_FAILSAFE_MS, shouldUnlockOnPageshow, shouldUnlockOnVisible } from "./soundPlan";
 import { emptyRecap, recapText, recordRecap, type Recap } from "./recap";
-import { coachEvDigits, coachEvLine } from "./formatCoachEv";
 import {
   freshSave,
   loadRecap,
@@ -685,21 +684,13 @@ export function mount(root: HTMLElement): void {
       : "";
     const gap = decision.optimal
       ? ""
-      : `<p class="gap">Expected value given up: ${formatEv(decision.evGap)} credits.</p>`;
+      : `<p class="gap">Expected value given up: ${formatEv(decision.best.expectedPerCoin - decision.player.expectedPerCoin)} / coin.</p>`;
     const sameHold = decision.player.mask === decision.best.mask;
-    const evDigits = sameHold
-      ? 2
-      : coachEvDigits(
-          decision.player.expectedCredits,
-          decision.best.expectedCredits,
-          decision.player.expectedPerCoin,
-          decision.best.expectedPerCoin,
-        );
     const compare = sameHold
-      ? `<div class="holds-compare single">${compareBlock("This hold", decision.player, "player", evDigits)}</div>`
+      ? `<div class="holds-compare single">${compareBlock("This hold", decision.player)}</div>`
       : `<div class="holds-compare">
-          ${compareBlock("Your hold", decision.player, "player", evDigits)}
-          ${compareBlock("Best hold", decision.best, "best", evDigits)}
+          ${compareBlock("Your hold", decision.player)}
+          ${compareBlock("Best hold", decision.best, "best")}
         </div>`;
     const html = `
       <div class="coach-body">
@@ -729,7 +720,7 @@ export function mount(root: HTMLElement): void {
     setCoach("bad", html);
     const bestCards = formatCards(decision.best.heldIds);
     announce(
-      `${decision.headline}. ${decision.rule} ${decision.reason} Best hold: ${decision.best.shape.label}, ${bestCards}. Your hold: ${formatEv(decision.player.expectedCredits)} credits. Best hold: ${formatEv(decision.best.expectedCredits)} credits.`,
+      `${decision.headline}. ${decision.rule} ${decision.reason} Best hold: ${decision.best.shape.label}, ${bestCards}. Your hold: ${formatEv(decision.player.expectedPerCoin)} per coin. Best hold: ${formatEv(decision.best.expectedPerCoin)} per coin.`,
     );
   }
 
@@ -927,17 +918,12 @@ function holdCardsHTML(ids: readonly CardId[]): string {
     .join(" ");
 }
 
-function compareBlock(
-  title: string,
-  hold: DecisionReview["player"],
-  kind: "player" | "best" = "player",
-  evDigits: 2 | 3 = 2,
-): string {
+function compareBlock(title: string, hold: DecisionReview["player"], kind: "player" | "best" = "player"): string {
   return `
     <div class="compare ${kind}">
       <span class="k">${esc(title)} · ${esc(hold.shape.label)}</span>
       <span class="cards-line">${holdCardsHTML(hold.heldIds)}</span>
-      <span class="ev">${coachEvLine(hold.expectedCredits, hold.expectedPerCoin, evDigits)}</span>
+      <span class="ev"><span class="per-coin">EV ${formatEv(hold.expectedPerCoin)} / coin</span></span>
     </div>
   `;
 }
