@@ -457,6 +457,7 @@ button, input { font-family: inherit; }
 }
 
 .compare .ev { color: var(--gold); }
+.compare .ev .per-coin { white-space: nowrap; }
 
 .reason, .gap {
   margin: 2px 0 0;
