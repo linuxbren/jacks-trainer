@@ -27,8 +27,8 @@ Bet 1 to 5 credits. DEAL, hold with the cards or the keys 1–5, then DRAW. Spac
 
 MENU adds credits, resets the bankroll to 1,000, and switches the trainer:
 
-- **Off** — play the game. Hands are still scored. After a miss, the trainer shows the best hold on the dealt cards, its expected value next to yours, and a short why.
-- **Pause** — DRAW stops when the hold is worth less than the best hold. The cards in the best hold are marked. Fix the cards, apply the best hold, or draw anyway.
+- **Off** — play the game. Hands are still scored. After a miss, the trainer shows the best hold as rank-and-suit letters (for example A♠ K♥), its expected value next to yours, and a short why.
+- **Pause** — DRAW stops when the hold is worth less than the best hold. The cards in the best hold are marked on the cabinet, and again as letters in the trainer. Fix the cards, apply the best hold, or draw anyway.
 
 A hold is optimal when its expected value ties the best hold. Only a strictly lower value is a mistake.
 

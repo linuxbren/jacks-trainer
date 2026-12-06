@@ -16,6 +16,9 @@
   --font-display: "Oswald", "Arial Narrow", "Franklin Gothic Medium", sans-serif;
   --font-digital: "Share Tech Mono", ui-monospace, monospace;
   --shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+  --coach-bg: #0a1430;
+  --glyph-black: #ffffff;
+  --glyph-red: #ff6b81;
 }
 
 * { box-sizing: border-box; }
@@ -267,8 +270,6 @@ button, input { font-family: inherit; }
 
 .card-slot.is-held .tag-held { opacity: 1; }
 .card-slot.is-best .tag-best { opacity: 1; }
-.mini-slot.is-held .tag-held,
-.mini-slot.is-best .tag-best { opacity: 1; }
 
 .playing-card {
   width: 100%;
@@ -350,7 +351,7 @@ button, input { font-family: inherit; }
   min-height: 0;
   min-width: 0;
   margin: 0;
-  background: #0a1430;
+  background: var(--coach-bg);
   border: 2px solid rgba(255, 229, 102, 0.45);
   border-radius: 10px;
   color: #fff6d4;
@@ -418,28 +419,57 @@ button, input { font-family: inherit; }
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 4px;
-  margin: 0 0 4px;
+  margin: 0 0 6px;
   min-width: 0;
 }
 
-.mini-slot {
-  position: relative;
+.glyph {
   display: flex;
   flex-direction: column;
+  align-items: center;
   min-width: 0;
+  gap: 1px;
 }
 
-.mini-slot .tag-row { height: 12px; }
-.mini-slot .tag { font-size: 9px; letter-spacing: 0.06em; }
-.mini-slot .playing-card {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 5 / 7;
-  max-height: 44px;
+.glyph-mark {
+  min-height: 11px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.1;
+  color: transparent;
 }
 
-.mini-slot.is-best .playing-card {
-  box-shadow: 0 0 0 2px var(--gold), 0 3px 8px rgba(0, 0, 0, 0.4);
+.glyph.is-best .glyph-mark { color: var(--gold); }
+.glyph.is-held:not(.is-best) .glyph-mark { color: #c5d0f0; }
+
+.glyph-face {
+  display: inline-block;
+  padding: 2px 5px 3px;
+  border-radius: 6px;
+  border-bottom: 3px solid transparent;
+  font-weight: 700;
+  font-size: clamp(17px, 4.8vw, 21px);
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  font-variant-emoji: text;
+}
+
+/* Monochrome suits: skip color-emoji fonts so U+FE0E actually stays a text glyph on iOS and Chrome. */
+.glyph-suit {
+  font-family: "Noto Sans Symbols", "Apple Symbols", "Segoe UI Symbol", "DejaVu Sans", sans-serif;
+  font-style: normal;
+  font-variant-emoji: text;
+}
+
+.glyph-face.black { color: var(--glyph-black); }
+.glyph-face.red { color: var(--glyph-red); }
+
+.glyph.is-best .glyph-face {
+  border-bottom-color: var(--gold);
+  background: rgba(255, 229, 102, 0.14);
+  box-shadow: 0 0 0 1.5px var(--gold);
 }
 
 

@@ -27,6 +27,7 @@ import {
   suitOf,
   toggleHold,
   RANK_LABEL,
+  SUIT_LABEL,
   type Analysis,
   type CardId,
   type DecisionReview,
@@ -913,7 +914,22 @@ function compareBlock(title: string, hold: DecisionReview["player"]): string {
   `;
 }
 
-/** The five dealt cards, with the optimal hold marked. Used in Pause and after a miss. */
+/** Text presentation for a suit symbol so iOS does not swap in a color emoji. */
+const TEXT_VS = "\uFE0E";
+
+function cardGlyph(id: CardId): { rank: string; suit: string } {
+  return {
+    rank: RANK_LABEL[rankOf(id)] ?? "?",
+    suit: `${SUIT_LABEL[suitOf(id)] ?? "?"}${TEXT_VS}`,
+  };
+}
+
+function glyphFaceHTML(id: CardId): string {
+  const glyph = cardGlyph(id);
+  return `<span class="glyph-face ${isRed(id) ? "red" : "black"}" aria-hidden="true"><span class="glyph-rank">${esc(glyph.rank)}</span><span class="glyph-suit">${esc(glyph.suit)}</span></span>`;
+}
+
+/** The five dealt cards as rank+suit glyphs, with the optimal hold marked. Used in Pause and after a miss. */
 function dealtHoldRow(dealt: readonly CardId[], bestMask: number, playerMask: number): string {
   const cells = dealt
     .map((id, index) => {
@@ -923,10 +939,11 @@ function dealtHoldRow(dealt: readonly CardId[], bestMask: number, playerMask: nu
       const parts = [name];
       if (held) parts.push("your hold");
       if (best) parts.push("in the best hold");
-      const cls = "mini-slot" + (best ? " is-best" : "") + (held ? " is-held" : "");
+      const cls = "glyph" + (best ? " is-best" : "") + (held ? " is-held" : "");
+      const mark = best ? "BEST" : held ? "HELD" : "";
       return `<div class="${cls}" role="listitem" aria-label="${esc(parts.join(", "))}">
-        <span class="tag-row"><span class="tag tag-held">HELD</span><span class="tag tag-best">BEST</span></span>
-        <span class="playing-card ${isRed(id) ? "red" : "black"}">${cardFaceSVG(rankOf(id), suitOf(id))}</span>
+        <span class="glyph-mark" aria-hidden="true">${mark}</span>
+        ${glyphFaceHTML(id)}
       </div>`;
     })
     .join("");
