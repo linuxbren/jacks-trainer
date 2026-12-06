@@ -918,11 +918,29 @@ html.native,
 html.native body {
   overscroll-behavior: none;
   -webkit-text-size-adjust: 100%;
-  /* Solid cabinet blue while .cabinet is hidden, matching the launch screen. */
-  background: var(--cabinet);
+  /* Icon brick color (#060518), matching LaunchScreen.storyboard, so the hold never flashes blue. */
+  background: #060518;
 }
 
-/* Hold the cabinet invisible until safe-area insets are applied (native-ready). Web is unchanged. */
+/* Pixel-identical hold of the launch storyboard: same color, same 232x274 centered spade. */
+html.native #launch-hold {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #060518;
+  pointer-events: none;
+}
+
+html.native #launch-hold img {
+  width: 232px;
+  height: 274px;
+  display: block;
+}
+
+/* Hold the cabinet invisible until safe-area insets are applied and the 2.5s launch hold ends. */
 html.native .cabinet {
   opacity: 0;
 }
@@ -932,8 +950,14 @@ html.native.native-ready .cabinet {
   transition: opacity 80ms ease;
 }
 
+html.native.native-ready #launch-hold {
+  opacity: 0;
+  transition: opacity 80ms ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  html.native.native-ready .cabinet {
+  html.native.native-ready .cabinet,
+  html.native.native-ready #launch-hold {
     transition: none;
   }
 }

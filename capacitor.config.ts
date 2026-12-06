@@ -6,11 +6,11 @@ const config: CapacitorConfig = {
   appId: "io.github.linuxbren.holdright",
   appName: "Hold Right",
   webDir: "dist",
-  backgroundColor: "#071833",
+  backgroundColor: "#060518",
   ios: {
     contentInset: "never",
     scrollEnabled: false,
-    backgroundColor: "#071833",
+    backgroundColor: "#060518",
   },
 };
 
