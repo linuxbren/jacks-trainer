@@ -929,7 +929,7 @@ html.native .cabinet {
 
 html.native.native-ready .cabinet {
   opacity: 1;
-  transition: opacity 150ms ease;
+  transition: opacity 80ms ease;
 }
 
 @media (prefers-reduced-motion: reduce) {
