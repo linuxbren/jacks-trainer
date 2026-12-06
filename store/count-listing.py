@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 FIELDS = [
-    ("proposed name", 30),
+    ("name", 30),
     ("subtitle", 30),
     ("promotional text", 170),
     ("description", 4000),
@@ -21,10 +21,7 @@ FIELDS = [
     ("privacy URL", None),
 ]
 
-# Headings we record but do not treat as the official Name field.
-EXTRA = [
-    ("requested name", 30),
-]
+EXTRA: list[tuple[str, int]] = []
 
 
 def extract(md: str) -> dict[str, str]:

@@ -4,23 +4,13 @@ Draft for App Store Connect, written on `ios-app`. Limits are Apple's current fi
 
 Plain, accurate claims only. No competitor or trademarked game names. Credits have no cash value; this is a practice trainer, not a wagering product.
 
-## Requested name
-
-The name Brenden asked for:
-
-```text
-Hold Right: Jacks or Better Trainer
-```
-
-That string is **35 characters**, which is over the 30-character App Store name limit. The closest fit is below.
-
-## Proposed name
+## Name
 
 ```text
 Hold Right: Jacks or Better
 ```
 
-**27 / 30.** This keeps the product name and the game. "Trainer" — the word that did not fit — is in the subtitle, which the App Store shows directly under the name. Dropping "Jacks or Better" instead would hide the game; shortening to something like "Hold Right Jacks Trainer" (24) would lose the actual game title.
+**27 / 30.** Brenden chose this after "Hold Right: Jacks or Better Trainer" came in five characters over the 30-character limit. "Trainer" is in the subtitle, which the App Store shows directly under the name.
 
 ## Subtitle
 
@@ -49,7 +39,7 @@ Pause — DRAW stops when your hold is worth less than the best hold. Fix the ca
 
 Review — the draw goes through, then the app shows the best hold and the reason.
 
-A hold counts as perfect when its expected value ties the best play. Only a strictly lower value is a mistake. After a hand, a short recap can show what you held, what the coach would have held, and why. The app also tracks first-try perfect-play streaks — a Pause correction or Apply best hold does not count as a first-try hit — and remembers your best streak.
+A hold counts as perfect when its expected value ties the best play. Only a strictly lower value is a mistake. After each hand, a short recap shows how your hold compared with the best one. The app also tracks first-try perfect-play streaks — a Pause correction or Apply best hold does not count as a first-try hit — and remembers your best streak.
 
 STATS reports the percent of hands you played optimally, the expected credits given up, the return gap against the 99.54% five-credit benchmark, and which situations you miss most.
 
@@ -60,10 +50,10 @@ This is a practice trainer, not a wagering game.
 
 ## Keywords
 
-Comma-separated, no spaces. Words already in the proposed name or subtitle are omitted so the 100-character budget goes to extra search terms.
+Comma-separated, no spaces. Words already in the name or subtitle are omitted (`jacks` and `trainer` would be wasted). The leftover budget is used for `holds,ev,return`.
 
 ```text
-videopoker,poker,practice,strategy,cards,casino,coach,fullpay,royalflush,offline
+videopoker,poker,practice,strategy,cards,casino,coach,fullpay,royalflush,offline,holds,ev,return
 ```
 
 ## Support URL
@@ -85,9 +75,9 @@ https://linuxbren.github.io/jacks-trainer/privacy.html
 
 ## Age-rating notes
 
-These are notes for the Age Rating questionnaire, not a rating we assign.
+These are notes for the Age Rating questionnaire, not a rating we assign. Brenden answers the questionnaire himself in App Store Connect.
 
-The app is a simulated video-poker game that uses credits with no cash value. There is no real-money gambling, no purchase of credits, and no way to redeem credits for anything of value. Apple's questionnaire asks whether an app contains simulated gambling. Answering yes to simulated gambling, and no to real-money gambling, **currently tends to produce a 17+ rating**. Treat that as the likely result of the current questionnaire, not as a claim that Apple has already rated the app.
+The app is a simulated video-poker game that uses credits with no cash value. There is no real-money gambling, no purchase of credits, and no way to redeem credits for anything of value. Apple's questionnaire asks whether an app contains simulated gambling. Answering yes to simulated gambling, and no to real-money gambling, is likely to place the app in the highest age tier (18+ under Apple's current questionnaire). That is an expectation from the current questionnaire, not a claim that Apple has already rated the app.
 
 ## Privacy label
 
@@ -95,15 +85,14 @@ The app is a simulated video-poker game that uses credits with no cash value. Th
 
 ## Character counts
 
-Produced by `python3 store/count-listing.py --markdown` from the ` ```text ` blocks above. The requested name is listed because it is over the limit; the official Name field to enter in App Store Connect is the proposed name.
+Produced by `python3 store/count-listing.py --markdown` from the ` ```text ` blocks above.
 
 | Field | Count | Limit | Status |
 | --- | ---: | ---: | --- |
-| proposed name | 27 | 30 | 3 left |
+| name | 27 | 30 | 3 left |
 | subtitle | 24 | 30 | 6 left |
 | promotional text | 157 | 170 | 13 left |
-| description | 1749 | 4000 | 2251 left |
-| keywords | 80 | 100 | 20 left |
+| description | 1735 | 4000 | 2265 left |
+| keywords | 96 | 100 | 4 left |
 | support URL | 42 | — | ok |
 | privacy URL | 54 | — | ok |
-| requested name | 35 | 30 | OVER |
