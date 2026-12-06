@@ -1,4 +1,5 @@
 import { createSession, emptyStats, normalizeStats, type Session, type TrainerStats } from "../engine";
+import { normalizeRecap, type Recap } from "./recap";
 import { normalizeSoundPref, type SoundPref } from "./soundPlan";
 
 export type TrainerMode = "off" | "pause" | "review";
@@ -81,5 +82,24 @@ export function writeSoundPref(pref: SoundPref): void {
     localStorage.setItem(SOUND_KEY, JSON.stringify(pref));
   } catch {
     // Not being able to remember the setting should not stop the game.
+  }
+}
+
+const RECAP_KEY = "jacks-trainer.recap.v1";
+
+export function loadRecap(): Recap {
+  try {
+    const raw = localStorage.getItem(RECAP_KEY);
+    return normalizeRecap(raw ? JSON.parse(raw) : null);
+  } catch {
+    return normalizeRecap(null);
+  }
+}
+
+export function writeRecap(recap: Recap): void {
+  try {
+    localStorage.setItem(RECAP_KEY, JSON.stringify(recap));
+  } catch {
+    // Same as the other saves: never block play.
   }
 }

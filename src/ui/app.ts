@@ -36,7 +36,17 @@ import {
 import { cardBackSVG, cardFaceSVG, ensureCardSprite } from "./cardArt";
 import { Sound } from "./sound";
 import { meterAfter, payoutLock, payoutPlan, PAYOUT_FAILSAFE_MS } from "./soundPlan";
-import { freshSave, loadSave, loadSoundPref, writeSave, writeSoundPref, type TrainerMode } from "./storage";
+import { emptyRecap, recapText, recordRecap, type Recap } from "./recap";
+import {
+  freshSave,
+  loadRecap,
+  loadSave,
+  loadSoundPref,
+  writeRecap,
+  writeSave,
+  writeSoundPref,
+  type TrainerMode,
+} from "./storage";
 
 const DEAL_GAP_S = 0.11;
 const SUIT_NAME = ["clubs", "diamonds", "hearts", "spades"];
@@ -46,6 +56,11 @@ export function mount(root: HTMLElement): void {
   let session: Session = saved.session;
   let mode: TrainerMode = saved.mode;
   let stats: TrainerStats = saved.stats;
+  let recap: Recap = loadRecap();
+  // Last markup written into the trainer panel, and last text sent to the screen-reader live region.
+  let coachHtml = "";
+  let coachState = "";
+  let announced = "";
   let analysis: Analysis | null = null;
   let paused = false;
   let warnedMask: number | null = null;
@@ -73,6 +88,7 @@ export function mount(root: HTMLElement): void {
   const paytable = must("#paytable");
   const cards = must("#cards");
   const coach = must("#coach");
+  const coachLive = must("#coach-live");
   const settings = must("#settings") as HTMLDialogElement;
   const statsDialog = must("#stats-dialog") as HTMLDialogElement;
   const paysDialog = must("#pays-dialog") as HTMLDialogElement;
@@ -142,6 +158,7 @@ export function mount(root: HTMLElement): void {
     }
     confirmReset = false;
     stats = freshSave().stats;
+    recap = emptyRecap();
     persist();
     renderStats();
   });
@@ -337,6 +354,13 @@ export function mount(root: HTMLElement): void {
       optimalLabel: decision.best.shape.label,
       payout: result.payout,
     });
+    recap = recordRecap(recap, {
+      optimal: decision.optimal,
+      evGap: decision.optimal ? 0 : decision.evGap,
+      playedLabel: decision.player.shape.label,
+      optimalLabel: decision.best.shape.label,
+      win: result.payout > 0 && isPaying(result.category) ? `${HAND_NAME[result.category]} pays ${result.payout}` : null,
+    });
     session = result.session;
     analysis = null;
     paused = false;
@@ -384,6 +408,7 @@ export function mount(root: HTMLElement): void {
 
   function persist(): void {
     writeSave({ session, mode, stats });
+    writeRecap(recap);
   }
 
   function openStats(): void {
@@ -573,8 +598,30 @@ export function mount(root: HTMLElement): void {
     });
   }
 
-  /** Quiet state: mode name, a one-line hint, and a mini session line. */
-  function renderCoachIdle(): void {
+  /**
+   * The trainer panel is written only when its markup changes, so a HOLD press that leaves the
+   * panel unchanged does not touch the DOM (no screen-reader chatter, no scroll or <details> reset).
+   */
+  function setCoach(state: "idle" | "bad", html: string): void {
+    if (state !== coachState) {
+      coach.className = state === "idle" ? "coach idle" : "coach bad";
+      coachState = state;
+    }
+    if (html !== coachHtml) {
+      coach.innerHTML = html;
+      coachHtml = html;
+    }
+  }
+
+  /** Verdicts are announced once, in a separate live region; the idle panel is never announced. */
+  function announce(text: string): void {
+    if (text === announced) return;
+    announced = text;
+    coachLive.textContent = text;
+  }
+
+  /** Quiet state: mode name, a one-line hint, last-hand recap, streak and session chips. */
+  function coachIdleHtml(): string {
     const summary = summarizeStats(stats);
     const name = mode === "off" ? "TRAINER OFF" : mode === "pause" ? "TRAINER PAUSE" : "TRAINER REVIEW";
     const hint =
@@ -583,18 +630,27 @@ export function mount(root: HTMLElement): void {
         : mode === "pause"
           ? "DRAW stops if your hold gives up value."
           : "Draws go through; misses are explained after.";
-    const line = summary.hands
-      ? `<span><b>${formatInt(summary.hands)}</b> hands</span><span><b>${pct(summary.optimalPct, 0)}</b> optimal</span>${
-          summary.initialHands ? `<span><b>${pct(summary.initialOptimalPct, 0)}</b> first try</span>` : ""
-        }<span><b>${formatEv(summary.evLost)}</b> EV lost</span>`
-      : `<span>No hands scored yet</span>`;
-    coach.classList.add("idle");
-    coach.classList.remove("good", "bad");
-    coach.innerHTML = `
+    let last = `<p class="recap none">Play a hand and your recap shows up here.</p>`;
+    if (recap.last) {
+      const t = recapText(recap.last);
+      last = `<p class="recap ${recap.last.optimal ? "ok" : "miss"}"><span class="mark" aria-hidden="true">${t.mark}</span><span class="recap-text"><strong>Last hand: ${esc(t.title)}</strong><span>${esc(t.detail)}</span></span></p>`;
+    }
+    const chip = (value: string, label: string): string => `<li><b>${value}</b><span>${label}</span></li>`;
+    const chips = summary.hands
+      ? [
+          chip(formatInt(recap.streak), "STREAK"),
+          chip(formatInt(recap.best), "BEST"),
+          chip(pct(summary.optimalPct, 0), "OPTIMAL"),
+          chip(summary.initialHands ? pct(summary.initialOptimalPct, 0) : "—", "FIRST TRY"),
+          chip(formatEv(summary.evLost), "EV LOST"),
+        ].join("")
+      : "";
+    return `
       <div class="coach-body">
         <h2>${name}</h2>
         <p class="rule">${hint}</p>
-        <p class="session">${line}</p>
+        ${last}
+        ${chips ? `<ul class="chips" aria-label="Session">${chips}</ul>` : ""}
         <p class="keys">Keys: 1–5 hold · Space deal/draw · B bet one · M bet max · S sound</p>
       </div>
     `;
@@ -608,12 +664,10 @@ export function mount(root: HTMLElement): void {
     // (Pause intercept or a Review miss). A perfect or equal-EV hold is still recorded in the
     // stats, but the panel goes quiet instead of announcing it.
     if (!decision || !dealt || decision.optimal || (session.phase === "bet" && mode === "off")) {
-      renderCoachIdle();
+      setCoach("idle", coachIdleHtml());
+      announce("");
       return;
     }
-    coach.classList.remove("idle");
-    coach.classList.remove("good");
-    coach.classList.add("bad");
     const actions = live
       ? `<div class="coach-actions">
           <button type="button" data-action="apply">APPLY BEST HOLD</button>
@@ -630,7 +684,7 @@ export function mount(root: HTMLElement): void {
           ${compareBlock("Your hold", decision.player)}
           ${compareBlock(decision.optimal ? "Tied hold" : "Best hold", decision.best)}
         </div>`;
-    coach.innerHTML = `
+    const html = `
       <div class="coach-body">
         <h2>${esc(decision.headline)}</h2>
         <p class="rule">${esc(decision.rule)}</p>
@@ -655,6 +709,8 @@ export function mount(root: HTMLElement): void {
       </div>
       ${actions}
     `;
+    setCoach("bad", html);
+    announce(`${decision.headline}. ${decision.rule} ${decision.reason}`);
   }
 
   function renderStats(): void {
@@ -766,7 +822,8 @@ function template(): string {
           </div>
         </footer>
       </div>
-      <section id="coach" class="coach idle" aria-live="polite" aria-label="Trainer"></section>
+      <section id="coach" class="coach idle" aria-label="Trainer"></section>
+      <div id="coach-live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
     </div>
     <dialog id="pays-dialog">
       <h2>SEE PAYS</h2>
