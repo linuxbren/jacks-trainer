@@ -41,7 +41,9 @@ describe("strategy categories", () => {
     expect(classifyHold(parseHand("Kh Qh Jh")).label).toBe("3 to a royal");
     expect(classifyHold(parseHand("Kh Th")).label).toBe("high card and ten, suited");
     expect(classifyHold(parseHand("Kh")).label).toBe("one high card");
-    expect(classifyHold([]).label).toBe("nothing");
+    expect(classifyHold([]).label).toBe("five new cards");
+    expect(classifyHold([]).id).toBe("nothing");
+    expect(classifyHold([]).article).toBe("");
     expect(classifyHold(parseHand("Ah Kh Qh Jh 9h")).label).toBe("dealt flush");
     expect(classifyHold(parseHand("9c Th Jh Qh Kh")).label).toBe("dealt straight");
     expect(classifyHold(parseHand("Kh Kd Kc Qs Qh")).label).toBe("dealt full house");
@@ -217,6 +219,7 @@ describe("miss-panel wording", () => {
     const analysis = analyzeHand(dealt, 5);
     expect(analysis.best.shape.id).toBe("nothing");
     const review = reviewDecision(analysis, 0b11111);
+    expect(review.best.shape.label).toBe("five new cards");
     expect(review.rule).toBe("Throw all five away and draw new cards.");
     expect(review.reason).toBe("Nothing worth keeping. Draw five new cards.");
   });

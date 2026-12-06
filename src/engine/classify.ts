@@ -40,7 +40,7 @@ function shape(
 const S = {
   nothing: shape(
     "nothing",
-    "nothing",
+    "five new cards",
     "",
     "Nothing worth keeping. Draw five new cards.",
   ),
