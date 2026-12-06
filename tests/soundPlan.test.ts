@@ -7,7 +7,9 @@ import {
   meterAfter,
   midiToHz,
   normalizeSoundPref,
+  payoutLock,
   payoutPlan,
+  PAYOUT_FAILSAFE_MS,
 } from "../src/ui/soundPlan";
 
 describe("sound plan", () => {
@@ -68,5 +70,47 @@ describe("sound plan", () => {
     expect(normalizeSoundPref(null)).toEqual({ on: true, volume: 0.7 });
     expect(normalizeSoundPref({ on: false, volume: 3 })).toEqual({ on: false, volume: 1 });
     expect(normalizeSoundPref({ on: "x", volume: "y" })).toEqual({ on: true, volume: 0.7 });
+  });
+});
+
+describe("payout lock", () => {
+  it("locks only for the count-up when the jingle will not play", () => {
+    const muted = payoutLock({ win: 45, delayMs: 140, fast: false, playJingle: false, category: 6 });
+    expect(muted.jingleMs).toBe(0);
+    expect(muted.lockMs).toBe(muted.countMs);
+    expect(muted.countMs).toBeGreaterThan(140);
+    expect(muted.lockMs).toBeLessThan(PAYOUT_FAILSAFE_MS);
+  });
+
+  it("locks until the longer of the count-up and the jingle", () => {
+    const royal = payoutLock({ win: 4000, delayMs: 140, fast: false, playJingle: true, category: 9 });
+    expect(royal.jingleMs).toBeGreaterThan(royal.countMs);
+    expect(royal.lockMs).toBe(royal.jingleMs);
+    expect(royal.countMs).toBeGreaterThan(3000);
+    expect(royal.countMs).toBeLessThan(4000);
+    expect(royal.jingleMs).toBeGreaterThan(4000);
+    expect(royal.jingleMs).toBeLessThan(7000);
+    expect(royal.lockMs).toBeLessThan(PAYOUT_FAILSAFE_MS);
+
+    const jacks = payoutLock({ win: 5, delayMs: 140, fast: false, playJingle: true, category: 1 });
+    expect(jacks.lockMs).toBe(Math.max(jacks.countMs, jacks.jingleMs));
+    expect(jacks.lockMs).toBeGreaterThan(0);
+  });
+
+  it("halves the meter interval for SPEED, not the jingle", () => {
+    const base = { win: 45, delayMs: 200, playJingle: true, category: 6 } as const;
+    const normal = payoutLock({ ...base, fast: false });
+    const speedy = payoutLock({ ...base, fast: true });
+    expect(speedy.countMs).toBeLessThan(normal.countMs);
+    expect(speedy.jingleMs).toBe(normal.jingleMs);
+    expect(speedy.lockMs).toBe(Math.max(speedy.countMs, speedy.jingleMs));
+  });
+
+  it("is a no-op for a zero win", () => {
+    expect(payoutLock({ win: 0, delayMs: 100, fast: false, playJingle: true, category: 1 })).toEqual({
+      countMs: 0,
+      jingleMs: 0,
+      lockMs: 0,
+    });
   });
 });

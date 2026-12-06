@@ -35,7 +35,7 @@ import {
 } from "../engine";
 import { cardBackSVG, cardFaceSVG, ensureCardSprite } from "./cardArt";
 import { Sound } from "./sound";
-import { meterAfter, payoutPlan } from "./soundPlan";
+import { meterAfter, payoutLock, payoutPlan, PAYOUT_FAILSAFE_MS } from "./soundPlan";
 import { freshSave, loadSave, loadSoundPref, writeSave, writeSoundPref, type TrainerMode } from "./storage";
 
 const DEAL_GAP_S = 0.11;
@@ -58,6 +58,10 @@ export function mount(root: HTMLElement): void {
   // While a win counts up, the meters show these instead of the session totals.
   let shown: { win: number; credit: number } | null = null;
   let payoutTimer: number | null = null;
+  let payoutUnlockTimer: number | null = null;
+  let payoutFailsafeTimer: number | null = null;
+  /** performance.now() when the cabinet lock ends; 0 if unlocked. */
+  let payoutUntil = 0;
   let status =
     session.phase === "hold"
       ? "Hold cards with 1–5, then DRAW"
@@ -78,8 +82,7 @@ export function mount(root: HTMLElement): void {
 
   const onClick = (id: string, fn: () => void) => must(id).addEventListener("click", fn);
   onClick("#bet-one", () => {
-    if (session.phase !== "bet") return;
-    finishPayout(true);
+    if (isPayingOut() || session.phase !== "bet") return;
     const prev = session.bet;
     session = betOne(session);
     betSound(prev, session.bet);
@@ -88,8 +91,7 @@ export function mount(root: HTMLElement): void {
     render();
   });
   onClick("#bet-max", () => {
-    if (session.phase !== "bet") return;
-    finishPayout(true);
+    if (isPayingOut() || session.phase !== "bet") return;
     const prev = session.bet;
     session = betMax(session);
     betSound(prev, session.bet);
@@ -120,7 +122,9 @@ export function mount(root: HTMLElement): void {
   onClick("#add-100", () => addCredits(100));
   onClick("#add-500", () => addCredits(500));
   onClick("#reset-credits", () => {
-    finishPayout(false);
+    if (shown !== null) {
+      shown = null;
+    }
     session = setCredits(session, STARTING_CREDITS);
     persist();
     status = "Bankroll reset to 1,000";
@@ -177,9 +181,11 @@ export function mount(root: HTMLElement): void {
     if (settings.open || statsDialog.open || paysDialog.open) return;
     if (event.key >= "1" && event.key <= "5") {
       event.preventDefault();
+      if (isPayingOut()) return;
       onCard(Number(event.key) - 1);
     } else if (event.key === " " || event.key === "Enter") {
       event.preventDefault();
+      if (isPayingOut()) return;
       onPrimary(false);
     } else if (event.key === "s" || event.key === "S") {
       soundOn.checked = !soundOn.checked;
@@ -189,8 +195,8 @@ export function mount(root: HTMLElement): void {
       sound.click();
       render();
     } else if (event.key === "b" || event.key === "B") {
+      if (isPayingOut()) return;
       if (session.phase === "bet") {
-        finishPayout(true);
         const prev = session.bet;
         session = betOne(session);
         betSound(prev, session.bet);
@@ -199,8 +205,8 @@ export function mount(root: HTMLElement): void {
         render();
       }
     } else if (event.key === "m" || event.key === "M") {
+      if (isPayingOut()) return;
       if (session.phase === "bet") {
-        finishPayout(true);
         const prev = session.bet;
         session = betMax(session);
         betSound(prev, session.bet);
@@ -249,13 +255,14 @@ export function mount(root: HTMLElement): void {
   render();
 
   function onCard(index: number): void {
-    if (session.phase !== "hold") return;
+    if (isPayingOut() || session.phase !== "hold") return;
     session = toggleHold(session, index);
     sound.hold((session.holds & (1 << index)) !== 0);
     render();
   }
 
   function onPrimary(force: boolean): void {
+    if (isPayingOut()) return;
     if (session.phase === "bet") {
       doDeal();
       return;
@@ -291,7 +298,7 @@ export function mount(root: HTMLElement): void {
       render();
       return;
     }
-    finishPayout(true);
+    clearPayout({ cut: false, render: false });
     session = result.session;
     analysis = null;
     paused = false;
@@ -366,7 +373,9 @@ export function mount(root: HTMLElement): void {
   }
 
   function addCredits(amount: number): void {
-    finishPayout(false);
+    if (shown !== null) {
+      shown = null;
+    }
     session = setCredits(session, session.credits + amount);
     persist();
     status = `Added ${amount} credits`;
@@ -399,17 +408,19 @@ export function mount(root: HTMLElement): void {
     root.querySelector(".cabinet")?.classList.toggle("fast", fast);
     const dealBtn = must("#deal") as HTMLButtonElement;
     const betting = session.phase === "bet";
-    (must("#bet-one") as HTMLButtonElement).disabled = !betting || session.credits < 1;
-    (must("#bet-max") as HTMLButtonElement).disabled = !betting || session.credits < 1;
+    const paying = isPayingOut();
+    (must("#bet-one") as HTMLButtonElement).disabled = paying || !betting || session.credits < 1;
+    (must("#bet-max") as HTMLButtonElement).disabled = paying || !betting || session.credits < 1;
     if (betting) {
       dealBtn.textContent = "DEAL";
-      dealBtn.disabled = session.credits < session.bet || session.bet < 1;
+      dealBtn.disabled = paying || session.credits < session.bet || session.bet < 1;
     } else {
       const warned = paused && warnedMask === session.holds && analysis !== null;
       const decision = warned ? reviewDecision(analysis as Analysis, session.holds) : null;
       dealBtn.textContent = decision && !decision.optimal ? "DRAW ANYWAY" : "DRAW";
-      dealBtn.disabled = false;
+      dealBtn.disabled = paying;
     }
+    root.querySelector(".cabinet")?.classList.toggle("is-paying", paying);
     const pill = must("#mode-pill");
     pill.textContent = mode === "off" ? "TRAINER OFF" : mode === "pause" ? "TRAINER PAUSE" : "TRAINER REVIEW";
     pill.className = `pill mode-${mode}`;
@@ -443,14 +454,32 @@ export function mount(root: HTMLElement): void {
     return Math.round(k * gap * 1000);
   }
 
-  /** Count the WIN and CREDIT meters up with a tick per step, scaled and capped so even a royal takes about 3 seconds. */
+  function isPayingOut(): boolean {
+    return payoutUntil !== 0 && performance.now() < payoutUntil;
+  }
+
+  /**
+   * Count WIN/CREDIT up and lock the cabinet until both the meter roll and
+   * the audible jingle have finished. Deal, bet, and their keys are ignored
+   * until then so the player cannot skip the payout. If sound is muted or
+   * not yet unlocked, the lock lasts only for the count-up. Hiding the tab
+   * jumps to the final meters and unlocks so the game cannot stay stuck.
+   */
   function startPayout(win: number, creditBefore: number, delayMs: number, category: number): void {
     const plan = payoutPlan(win);
-    if (plan.ticks === 0) return;
+    const lock = payoutLock({
+      win,
+      delayMs,
+      fast,
+      playJingle: sound.isAudible(),
+      category,
+    });
+    if (plan.ticks === 0 || lock.lockMs === 0) return;
+    clearPayout({ cut: false, render: false });
     shown = { win: 0, credit: creditBefore };
     setMeters();
-    sound.jingle(category, delayMs / 1000);
-    const interval = fast ? Math.round(plan.intervalMs * 0.5) : plan.intervalMs;
+    if (lock.jingleMs > 0) sound.jingle(category, delayMs / 1000);
+    const interval = fast ? Math.max(1, Math.round(plan.intervalMs * 0.5)) : plan.intervalMs;
     let n = 0;
     const step = (): void => {
       n++;
@@ -466,19 +495,36 @@ export function mount(root: HTMLElement): void {
       setMeters();
     };
     payoutTimer = window.setTimeout(step, delayMs);
+    payoutUntil = performance.now() + lock.lockMs;
+    payoutUnlockTimer = window.setTimeout(() => clearPayout({ cut: false, render: true }), lock.lockMs);
+    payoutFailsafeTimer = window.setTimeout(() => finishPayout(true), PAYOUT_FAILSAFE_MS);
   }
 
-  /** Jump the meters to their final values (next bet, deal, tab hidden). `cut` also silences a running jingle. */
-  function finishPayout(cut: boolean): void {
+  function clearPayout(opts: { cut: boolean; render: boolean }): void {
     if (payoutTimer !== null) {
       window.clearTimeout(payoutTimer);
       payoutTimer = null;
     }
+    if (payoutUnlockTimer !== null) {
+      window.clearTimeout(payoutUnlockTimer);
+      payoutUnlockTimer = null;
+    }
+    if (payoutFailsafeTimer !== null) {
+      window.clearTimeout(payoutFailsafeTimer);
+      payoutFailsafeTimer = null;
+    }
+    payoutUntil = 0;
     if (shown !== null) {
       shown = null;
       setMeters();
     }
-    if (cut) sound.cut();
+    if (opts.cut) sound.cut();
+    if (opts.render) render();
+  }
+
+  /** Jump the meters to their final values. Used when the tab is hidden or the failsafe fires. */
+  function finishPayout(cut: boolean): void {
+    clearPayout({ cut, render: true });
   }
 
   function renderCards(): void {
@@ -532,7 +578,9 @@ export function mount(root: HTMLElement): void {
     const live = paused && analysis && session.phase === "hold" ? reviewDecision(analysis, session.holds) : null;
     const decision = live ?? (session.phase === "bet" ? review?.decision ?? null : null);
     const dealt = live ? session.hand : review?.dealt;
-    if (!decision || !dealt || (session.phase === "bet" && mode === "off")) {
+    // Show the overlay only for a suboptimal hold (Pause intercept or a Review miss).
+    // A perfect or equal-EV hold is still recorded in the stats, but gets no panel.
+    if (!decision || !dealt || decision.optimal || (session.phase === "bet" && mode === "off")) {
       coach.hidden = true;
       coach.innerHTML = "";
       return;

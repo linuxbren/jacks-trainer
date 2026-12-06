@@ -45,6 +45,40 @@ export function meterAfter(win: number, plan: PayoutPlan, n: number): number {
   return Math.min(Math.floor(win), n * plan.step);
 }
 
+/** If a payout lock has not cleared by this time, jump the meters and unlock the buttons. */
+export const PAYOUT_FAILSAFE_MS = 12_000;
+
+export interface PayoutLock {
+  /** Time from the start of startPayout until the last meter tick. */
+  countMs: number;
+  /** Time from the start of startPayout until the jingle last note ends; 0 if no jingle will play. */
+  jingleMs: number;
+  /** Buttons stay locked until the longer of the count-up and the audible jingle finishes. */
+  lockMs: number;
+}
+
+/**
+ * How long a win count-up, jingle, and cabinet lock last.
+ * SPEED halves the meter interval, not the jingle. When sound is muted or
+ * the audio context is not running, the lock lasts only for the count-up.
+ */
+export function payoutLock(opts: {
+  win: number;
+  delayMs: number;
+  fast: boolean;
+  playJingle: boolean;
+  category: number;
+}): PayoutLock {
+  const plan = payoutPlan(opts.win);
+  if (plan.ticks === 0) return { countMs: 0, jingleMs: 0, lockMs: 0 };
+  const interval = opts.fast ? Math.max(1, Math.round(plan.intervalMs * 0.5)) : plan.intervalMs;
+  const countMs = opts.delayMs + plan.ticks * interval;
+  const jingleMs = opts.playJingle
+    ? opts.delayMs + Math.round(jingleLength(jingleFor(opts.category)) * 1000)
+    : 0;
+  return { countMs, jingleMs, lockMs: Math.max(countMs, jingleMs) };
+}
+
 function run(start: number, notes: number[], gap: number, dur: number, voice: Voice = "lead", gain = 1): Note[] {
   return notes.map((midi, i) => ({ at: start + i * gap, midi, dur, voice, gain }));
 }

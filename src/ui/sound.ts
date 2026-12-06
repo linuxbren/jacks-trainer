@@ -84,6 +84,11 @@ export class Sound {
     return this.ctx;
   }
 
+  /** True when a jingle would actually be heard (sound on, context running, tab visible). */
+  isAudible(): boolean {
+    return this.ready() !== null && this.pref.volume > 0;
+  }
+
   private makeNoise(ctx: Ctx): AudioBuffer {
     const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.25), ctx.sampleRate);
     const data = buf.getChannelData(0);
