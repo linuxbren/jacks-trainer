@@ -32,22 +32,17 @@ function cssVars(source: string, names: string[]): Record<string, string> {
 }
 
 const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../src/styles.css"), "utf8");
-const vars = cssVars(css, ["--coach-bg", "--glyph-black", "--glyph-red"]);
+const vars = cssVars(css, ["--coach-bg", "--hold-cards"]);
 
-describe("coach glyph contrast", () => {
-  it("uses the requested palette against the coach box blue", () => {
+describe("coach hold-card contrast", () => {
+  it("uses white glyphs on the coach box blue", () => {
     expect(vars["--coach-bg"]).toBe("#0a1430");
-    expect(vars["--glyph-black"]).toBe("#ffffff");
-    expect(vars["--glyph-red"]).toBe("#ff6b81");
+    expect(vars["--hold-cards"]).toBe("#ffffff");
   });
 
-  it("meets WCAG AA (4.5:1) for black-suit and red-suit glyphs", () => {
-    const bg = vars["--coach-bg"];
-    const black = contrast(vars["--glyph-black"], bg);
-    const red = contrast(vars["--glyph-red"], bg);
-    // Printed so a review can quote the computed ratios.
-    console.log(`glyph contrast vs ${bg}: white ${black.toFixed(2)}:1, coral ${red.toFixed(2)}:1`);
-    expect(black).toBeGreaterThanOrEqual(4.5);
-    expect(red).toBeGreaterThanOrEqual(4.5);
+  it("meets WCAG AA (4.5:1) for hold-card text", () => {
+    const ratio = contrast(vars["--hold-cards"], vars["--coach-bg"]);
+    console.log(`hold-card contrast vs ${vars["--coach-bg"]}: white ${ratio.toFixed(2)}:1`);
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
 });

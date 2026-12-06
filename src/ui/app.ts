@@ -690,15 +690,14 @@ export function mount(root: HTMLElement): void {
       ? `<div class="holds-compare single">${compareBlock("This hold", decision.player)}</div>`
       : `<div class="holds-compare">
           ${compareBlock("Your hold", decision.player)}
-          ${compareBlock("Best hold", decision.best)}
+          ${compareBlock("Best hold", decision.best, "best")}
         </div>`;
     const html = `
       <div class="coach-body">
         <h2>${esc(decision.headline)}</h2>
         <p class="rule">${esc(decision.rule)}</p>
-        <p class="reason">${esc(decision.reason)}</p>
-        ${dealtHoldRow(dealt, decision.best.mask, decision.player.mask)}
         ${compare}
+        <p class="reason">${esc(decision.reason)}</p>
         ${gap}
         <details class="more-holds">
           <summary>Other holds</summary>
@@ -905,49 +904,28 @@ function backHTML(index: number): string {
   `;
 }
 
-function compareBlock(title: string, hold: DecisionReview["player"]): string {
-  return `
-    <div class="compare">
-      <span class="k">${esc(title)} · ${esc(hold.shape.label)}</span>
-      <span class="ev">${formatEv(hold.expectedCredits)} cr · ${formatEv(hold.expectedPerCoin)} / coin</span>
-    </div>
-  `;
-}
-
 /** Text presentation for a suit symbol so iOS does not swap in a color emoji. */
 const TEXT_VS = "\uFE0E";
 
-function cardGlyph(id: CardId): { rank: string; suit: string } {
-  return {
-    rank: RANK_LABEL[rankOf(id)] ?? "?",
-    suit: `${SUIT_LABEL[suitOf(id)] ?? "?"}${TEXT_VS}`,
-  };
-}
-
-function glyphFaceHTML(id: CardId): string {
-  const glyph = cardGlyph(id);
-  return `<span class="glyph-face ${isRed(id) ? "red" : "black"}" aria-hidden="true"><span class="glyph-rank">${esc(glyph.rank)}</span><span class="glyph-suit">${esc(glyph.suit)}</span></span>`;
-}
-
-/** The five dealt cards as rank+suit glyphs, with the optimal hold marked. Used in Pause and after a miss. */
-function dealtHoldRow(dealt: readonly CardId[], bestMask: number, playerMask: number): string {
-  const cells = dealt
-    .map((id, index) => {
-      const best = (bestMask & (1 << index)) !== 0;
-      const held = (playerMask & (1 << index)) !== 0;
-      const name = `${RANK_LABEL[rankOf(id)]} of ${SUIT_NAME[suitOf(id)]}`;
-      const parts = [name];
-      if (held) parts.push("your hold");
-      if (best) parts.push("in the best hold");
-      const cls = "glyph" + (best ? " is-best" : "") + (held ? " is-held" : "");
-      const mark = best ? "BEST" : held ? "HELD" : "";
-      return `<div class="${cls}" role="listitem" aria-label="${esc(parts.join(", "))}">
-        <span class="glyph-mark" aria-hidden="true">${mark}</span>
-        ${glyphFaceHTML(id)}
-      </div>`;
+function holdCardsHTML(ids: readonly CardId[]): string {
+  if (ids.length === 0) return "Discard all";
+  return ids
+    .map((id) => {
+      const rank = esc(RANK_LABEL[rankOf(id)] ?? "?");
+      const suit = esc(`${SUIT_LABEL[suitOf(id)] ?? "?"}${TEXT_VS}`);
+      return `<span class="hold-card">${rank}<span class="suit">${suit}</span></span>`;
     })
-    .join("");
-  return `<div class="dealt-row" role="list" aria-label="Best hold on the dealt cards">${cells}</div>`;
+    .join(" ");
+}
+
+function compareBlock(title: string, hold: DecisionReview["player"], kind: "player" | "best" = "player"): string {
+  return `
+    <div class="compare ${kind}">
+      <span class="k">${esc(title)} · ${esc(hold.shape.label)}</span>
+      <span class="cards-line">${holdCardsHTML(hold.heldIds)}</span>
+      <span class="ev">${formatEv(hold.expectedCredits)} cr · ${formatEv(hold.expectedPerCoin)} / coin</span>
+    </div>
+  `;
 }
 
 function sameCards(a: readonly CardId[], b: readonly CardId[]): boolean {

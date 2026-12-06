@@ -17,8 +17,7 @@
   --font-digital: "Share Tech Mono", ui-monospace, monospace;
   --shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
   --coach-bg: #0a1430;
-  --glyph-black: #ffffff;
-  --glyph-red: #ff6b81;
+  --hold-cards: #ffffff;
 }
 
 * { box-sizing: border-box; }
@@ -415,63 +414,6 @@ button, input { font-family: inherit; }
 
 .holds-compare.single { grid-template-columns: 1fr; }
 
-.dealt-row {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
-  margin: 0 0 6px;
-  min-width: 0;
-}
-
-.glyph {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 0;
-  gap: 1px;
-}
-
-.glyph-mark {
-  min-height: 11px;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  line-height: 1.1;
-  color: transparent;
-}
-
-.glyph.is-best .glyph-mark { color: var(--gold); }
-.glyph.is-held:not(.is-best) .glyph-mark { color: #c5d0f0; }
-
-.glyph-face {
-  display: inline-block;
-  padding: 2px 5px 3px;
-  border-radius: 6px;
-  border-bottom: 3px solid transparent;
-  font-weight: 700;
-  font-size: clamp(17px, 4.8vw, 21px);
-  line-height: 1.15;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-  font-variant-emoji: text;
-}
-
-/* Monochrome suits: skip color-emoji fonts so U+FE0E actually stays a text glyph on iOS and Chrome. */
-.glyph-suit {
-  font-family: "Noto Sans Symbols", "Apple Symbols", "Segoe UI Symbol", "DejaVu Sans", sans-serif;
-  font-style: normal;
-  font-variant-emoji: text;
-}
-
-.glyph-face.black { color: var(--glyph-black); }
-.glyph-face.red { color: var(--glyph-red); }
-
-.glyph.is-best .glyph-face {
-  border-bottom-color: var(--gold);
-  background: rgba(255, 229, 102, 0.14);
-  box-shadow: 0 0 0 1.5px var(--gold);
-}
-
 
 .compare {
   background: rgba(255, 255, 255, 0.04);
@@ -492,13 +434,29 @@ button, input { font-family: inherit; }
   opacity: 0.75;
 }
 
+.compare.best .k {
+  color: var(--gold);
+  opacity: 1;
+}
+
 .compare .cards-line,
 .compare .ev {
   font-family: var(--font-digital);
-  font-size: 12px;
+  font-size: 13px;
 }
 
-.compare .ev { color: var(--gold); white-space: nowrap; }
+.compare .cards-line {
+  color: var(--hold-cards);
+  font-variant-emoji: text;
+}
+
+.compare .cards-line .suit {
+  font-family: "Noto Sans Symbols", "Apple Symbols", "Segoe UI Symbol", "DejaVu Sans", sans-serif;
+  font-style: normal;
+  font-variant-emoji: text;
+}
+
+.compare .ev { color: var(--gold); }
 
 .reason, .gap {
   margin: 2px 0 0;
