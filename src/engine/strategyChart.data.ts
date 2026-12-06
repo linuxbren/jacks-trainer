@@ -8,307 +8,469 @@ export const STRATEGY_CHART: StrategyChartData = {
   "unique": 160537,
   "low": {
     "bet": 1,
-    "disagreement": 0.03092728225377316,
+    "disagreement": 0.007878562884131501,
+    "neverBest": [
+      {
+        "id": "one-low",
+        "available": 0.9983193277310924,
+        "vsNothing": 0.00008325008325008325
+      },
+      {
+        "id": "two-suited-low",
+        "available": 0.9516175701049651,
+        "vsNothing": 0.5649179044612359
+      },
+      {
+        "id": "two-low",
+        "available": 0.9099178132791578,
+        "vsNothing": 0
+      },
+      {
+        "id": "low-cards",
+        "available": 0.5822882999353588,
+        "vsNothing": 0
+      },
+      {
+        "id": "unrelated",
+        "available": 0.28138332255979315,
+        "vsNothing": 0
+      },
+      {
+        "id": "three-flush-0-1",
+        "available": 0.24354972758334104,
+        "vsNothing": 0.8282336139126918
+      },
+      {
+        "id": "four-inside-straight-0",
+        "available": 0.053153569119955675,
+        "vsNothing": 0.19232105628908966
+      },
+      {
+        "id": "four-inside-straight-1-2",
+        "available": 0.04436236032874688,
+        "vsNothing": 0.9823064113238967
+      },
+      {
+        "id": "four-kind-only",
+        "available": 0.00024009603841536616,
+        "vsNothing": 1
+      }
+    ],
     "entries": [
       {
         "id": "royal-flush",
         "share": 0.0000015390771693292702,
         "meanEv": 250,
-        "varies": 0
+        "varies": 0,
+        "vsNothing": 1
       },
       {
         "id": "straight-flush",
         "share": 0.000013851694523963431,
         "meanEv": 50,
-        "varies": 0
+        "varies": 0,
+        "vsNothing": 1
       },
       {
         "id": "four-kind",
         "share": 0.00024009603841536616,
         "meanEv": 25,
-        "varies": 0
+        "varies": 0,
+        "vsNothing": 1
       },
       {
         "id": "full-house",
         "share": 0.0014405762304921968,
         "meanEv": 9,
-        "varies": 0
+        "varies": 0,
+        "vsNothing": 1
       },
       {
         "id": "four-royal",
         "share": 0.0003601440576230492,
         "meanEv": 7.002091289325333,
-        "varies": 0
+        "varies": 0,
+        "vsNothing": 1
       },
       {
         "id": "flush",
         "share": 0.0019053775356296365,
         "meanEv": 6,
-        "varies": 0
+        "varies": 0,
+        "vsNothing": 1
       },
       {
         "id": "three-kind",
         "share": 0.02112845138055222,
         "meanEv": 4.302497687326949,
-        "varies": 0
+        "varies": 0,
+        "vsNothing": 1
       },
       {
         "id": "straight",
         "share": 0.003896943392741712,
         "meanEv": 4,
-        "varies": 0
+        "varies": 0,
+        "vsNothing": 1
       },
       {
         "id": "four-outside-sf",
         "share": 0.0004063163727029273,
         "meanEv": 3.555125725338495,
-        "varies": 0
+        "varies": 0,
+        "vsNothing": 1
       },
       {
         "id": "two-pair",
         "share": 0.0475390156062425,
         "meanEv": 2.5957446808510842,
-        "varies": 0
+        "varies": 0,
+        "vsNothing": 1
       },
       {
         "id": "four-inside-sf",
         "share": 0.0015513897866839042,
         "meanEv": 2.3825354609929086,
-        "varies": 0
+        "varies": 0,
+        "vsNothing": 1
       },
       {
         "id": "high-pair",
         "share": 0.1298457844676332,
         "meanEv": 1.536540240517863,
-        "varies": 0
+        "varies": 0,
+        "vsNothing": 1
       },
       {
         "id": "four-flush",
         "share": 0.03656847354326346,
         "meanEv": 1.2254674403610446,
-        "varies": 0
+        "varies": 0,
+        "vsNothing": 1
       },
       {
         "id": "three-royal",
         "share": 0.006828885400313972,
         "meanEv": 0.908913503198336,
-        "varies": 0.00981889591970325
+        "varies": 0.010357923811715963,
+        "vsNothing": 1
       },
       {
         "id": "low-pair",
         "share": 0.2825053098162342,
         "meanEv": 0.8236817761335077,
-        "varies": 0.0006283469380823531
+        "varies": 0.0007443120477969034,
+        "vsNothing": 0.9999345172612499
       },
       {
         "id": "four-outside-straight",
         "share": 0.022813740880967773,
         "meanEv": 0.7209626787582845,
-        "varies": 0.0012423830089333255
+        "varies": 0.0014956199700876006,
+        "vsNothing": 1
       },
       {
         "id": "three-sf",
         "share": 0.021964170283498015,
         "meanEv": 0.554371307719847,
-        "varies": 0.051301324814432024
+        "varies": 0.058246212929379135,
+        "vsNothing": 0.9998736370857102
+      },
+      {
+        "id": "four-inside-straight-4",
+        "share": 0.002456367162249515,
+        "meanEv": 0.5957446808510608,
+        "varies": 0,
+        "vsNothing": 1
+      },
+      {
+        "id": "three-flush-2",
+        "share": 0.016497368178040445,
+        "meanEv": 0.5455322877175347,
+        "varies": 0.09239130434782608,
+        "vsNothing": 1
       },
       {
         "id": "two-suited-high",
         "share": 0.04710499584449164,
         "meanEv": 0.5579422583335587,
-        "varies": 0.07269859232206848
+        "varies": 0.04412901279948726,
+        "vsNothing": 1
+      },
+      {
+        "id": "four-inside-straight-3",
+        "share": 0.004349432080524518,
+        "meanEv": 0.5319148936170252,
+        "varies": 0.0013291244392756273,
+        "vsNothing": 1
+      },
+      {
+        "id": "three-unsuited-high",
+        "share": 0.003093545110351833,
+        "meanEv": 0.5152636447733553,
+        "varies": 0,
+        "vsNothing": 1
       },
       {
         "id": "two-unsuited-high",
         "share": 0.14857789269553975,
         "meanEv": 0.4857281650609407,
-        "varies": 0.024549040634215466
+        "varies": 0.0015731330092797172,
+        "vsNothing": 0.9996333158721844
       },
       {
         "id": "one-high",
         "share": 0.16505679194754824,
         "meanEv": 0.47090478871749514,
-        "varies": 0.034230218887771675
-      },
-      {
-        "id": "three-flush",
-        "share": 0.016497368178040445,
-        "meanEv": 0.5455322877175347,
-        "varies": 0.14826535029970855
-      },
-      {
-        "id": "nothing",
-        "share": 0.032459137501154305,
-        "meanEv": 0.35857942340742477,
-        "varies": 0.020666887686251804
-      },
-      {
-        "id": "four-inside-straight",
-        "share": 0.006805799242774033,
-        "meanEv": 0.5549525101763967,
-        "varies": 0.17512061109622085
-      },
-      {
-        "id": "two-unsuited-high-extra",
-        "share": 0.003093545110351833,
-        "meanEv": 0.5152636447733553,
-        "varies": 0.02749008089864482
+        "varies": 0.007201499432433146,
+        "vsNothing": 0.9953986736082607
       },
       {
         "id": "suited-high-ten",
         "share": 0.0013944039154123189,
         "meanEv": 0.4763972529727797,
-        "varies": 0.028047962435015932
+        "varies": 0.013069423432509665,
+        "vsNothing": 0.9706337378468526
+      },
+      {
+        "id": "nothing",
+        "share": 0.032459137501154305,
+        "meanEv": 0.35857942340742477,
+        "varies": 0,
+        "vsNothing": 0
       }
     ]
   },
   "five": {
     "bet": 5,
-    "disagreement": 0.01810930129454071,
+    "disagreement": 0.007149337908262962,
+    "neverBest": [
+      {
+        "id": "one-low",
+        "available": 0.9983193277310924,
+        "vsNothing": 0.0000555000555000555
+      },
+      {
+        "id": "two-suited-low",
+        "available": 0.9516175701049651,
+        "vsNothing": 0.562904331849705
+      },
+      {
+        "id": "two-low",
+        "available": 0.9099178132791578,
+        "vsNothing": 0
+      },
+      {
+        "id": "low-cards",
+        "available": 0.5822882999353588,
+        "vsNothing": 0
+      },
+      {
+        "id": "unrelated",
+        "available": 0.28138332255979315,
+        "vsNothing": 0
+      },
+      {
+        "id": "three-flush-0-1",
+        "available": 0.24354972758334104,
+        "vsNothing": 0.8256363590404692
+      },
+      {
+        "id": "three-flush-2",
+        "available": 0.06571243882168253,
+        "vsNothing": 1
+      },
+      {
+        "id": "four-inside-straight-0",
+        "available": 0.053153569119955675,
+        "vsNothing": 0.0660180681028492
+      },
+      {
+        "id": "four-inside-straight-1-2",
+        "available": 0.04436236032874688,
+        "vsNothing": 0.9823064113238967
+      },
+      {
+        "id": "four-kind-only",
+        "available": 0.00024009603841536616,
+        "vsNothing": 1
+      }
+    ],
     "entries": [
       {
         "id": "royal-flush",
         "share": 0.0000015390771693292702,
         "meanEv": 800,
-        "varies": 0
+        "varies": 0,
+        "vsNothing": 1
       },
       {
         "id": "straight-flush",
         "share": 0.000013851694523963431,
         "meanEv": 50,
-        "varies": 0
+        "varies": 0,
+        "vsNothing": 1
       },
       {
         "id": "four-kind",
         "share": 0.00024009603841536616,
         "meanEv": 25,
-        "varies": 0
+        "varies": 0,
+        "vsNothing": 1
       },
       {
         "id": "four-royal",
         "share": 0.0003601440576230492,
         "meanEv": 18.704218948899797,
-        "varies": 0
+        "varies": 0,
+        "vsNothing": 1
       },
       {
         "id": "full-house",
         "share": 0.0014405762304921968,
         "meanEv": 9,
-        "varies": 0
+        "varies": 0,
+        "vsNothing": 1
       },
       {
         "id": "flush",
         "share": 0.0019053775356296365,
         "meanEv": 6,
-        "varies": 0
+        "varies": 0,
+        "vsNothing": 1
       },
       {
         "id": "three-kind",
         "share": 0.02112845138055222,
         "meanEv": 4.302497687326949,
-        "varies": 0
+        "varies": 0,
+        "vsNothing": 1
       },
       {
         "id": "straight",
         "share": 0.003896943392741712,
         "meanEv": 4,
-        "varies": 0
+        "varies": 0,
+        "vsNothing": 1
       },
       {
         "id": "four-outside-sf",
         "share": 0.0004063163727029273,
         "meanEv": 3.555125725338496,
-        "varies": 0
+        "varies": 0,
+        "vsNothing": 1
       },
       {
         "id": "two-pair",
         "share": 0.0475390156062425,
         "meanEv": 2.5957446808510842,
-        "varies": 0
+        "varies": 0,
+        "vsNothing": 1
       },
       {
         "id": "four-inside-sf",
         "share": 0.0015513897866839042,
         "meanEv": 2.3825354609929086,
-        "varies": 0
+        "varies": 0,
+        "vsNothing": 1
       },
       {
         "id": "high-pair",
         "share": 0.1298457844676332,
         "meanEv": 1.536540240517863,
-        "varies": 0
+        "varies": 0,
+        "vsNothing": 1
       },
       {
         "id": "three-royal",
         "share": 0.010578077384800074,
         "meanEv": 1.3998843562328789,
-        "varies": 0.005676442762535478
+        "varies": 0.005953857603572314,
+        "vsNothing": 1
       },
       {
         "id": "four-flush",
         "share": 0.03323483239449626,
         "meanEv": 1.217589992491996,
-        "varies": 0.0025648637416137267
+        "varies": 0.0027666060404231882,
+        "vsNothing": 1
       },
       {
         "id": "low-pair",
         "share": 0.2820897589805153,
         "meanEv": 0.823681776133514,
-        "varies": 0.00013027456916338913
+        "varies": 0.0001427959445951735,
+        "vsNothing": 0.9999126896816666
       },
       {
         "id": "four-outside-straight",
         "share": 0.022813740880967773,
         "meanEv": 0.7209626787582845,
-        "varies": 0.0013162018176120338
+        "varies": 0.0015055921995985088,
+        "vsNothing": 1
       },
       {
         "id": "three-sf",
         "share": 0.021964170283498015,
         "meanEv": 0.554371307719847,
-        "varies": 0.051301324814432024
+        "varies": 0.058246212929379135,
+        "vsNothing": 0.9996750667918262
+      },
+      {
+        "id": "four-inside-straight-4",
+        "share": 0.0021654815772462832,
+        "meanEv": 0.5957446808510612,
+        "varies": 0.024783634933123525,
+        "vsNothing": 1
       },
       {
         "id": "two-suited-high",
         "share": 0.06389324960753533,
         "meanEv": 0.585664388287251,
-        "varies": 0.00960850129651135
+        "varies": 0.004639220894200974,
+        "vsNothing": 1
+      },
+      {
+        "id": "four-inside-straight-3",
+        "share": 0.004349432080524518,
+        "meanEv": 0.5319148936170252,
+        "varies": 0.0013291244392756273,
+        "vsNothing": 1
+      },
+      {
+        "id": "three-unsuited-high",
+        "share": 0.003093545110351833,
+        "meanEv": 0.5152636447733553,
+        "varies": 0,
+        "vsNothing": 1
       },
       {
         "id": "two-unsuited-high",
         "share": 0.14474097331240188,
         "meanEv": 0.48594405649708566,
-        "varies": 0.021302117802779616
+        "varies": 0.009050301377726751,
+        "vsNothing": 0.9996333158721844
       },
       {
         "id": "suited-high-ten",
         "share": 0.014853633761196786,
         "meanEv": 0.487415653676879,
-        "varies": 0.08699436050964283
+        "varies": 0.071133197910621,
+        "vsNothing": 0.9940245546802924
       },
       {
         "id": "one-high",
         "share": 0.15543448148490166,
         "meanEv": 0.4742203090861056,
-        "varies": 0.021785004965243295
+        "varies": 0.011377773031848153,
+        "vsNothing": 0.9953986736082607
       },
       {
         "id": "nothing",
         "share": 0.032459137501154305,
         "meanEv": 0.35979228466985763,
-        "varies": 0.009807756658293233
-      },
-      {
-        "id": "four-inside-straight",
-        "share": 0.0065149136577708,
-        "meanEv": 0.5531311730024041,
-        "varies": 0.1768679631525077
-      },
-      {
-        "id": "two-unsuited-high-extra",
-        "share": 0.003093545110351833,
-        "meanEv": 0.5152636447733553,
-        "varies": 0.02593414533443435
+        "varies": 0,
+        "vsNothing": 0
       }
     ]
   }

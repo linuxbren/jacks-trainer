@@ -1,5 +1,5 @@
 import { heldFromMask } from "./cards";
-import { classifyHold } from "./classify";
+import { chartShapeOf } from "./classify";
 import { compareDist, exactDistribution, type Distribution } from "./distribution";
 import { payoutSum } from "./paytable";
 import type { CardId } from "./types";
@@ -29,11 +29,27 @@ export interface ChartEntry {
    * 0..1. Near 0 means the place is firm; higher means the right order depends on the other cards.
    */
   varies: number;
+  /**
+   * Of the deals where this shape is on offer, the share where its best hold beats discarding
+   * everything. Always 1 for the paid hands; below 1 means "sometimes discard all is better".
+   */
+  vsNothing: number;
+}
+
+/** A shape the coach can name that is never the best hold, and how often it is even possible. */
+export interface NeverBest {
+  id: string;
+  /** Share of deals where a hold of this shape is on offer. */
+  available: number;
+  /** Share of those deals where it beats discarding everything. */
+  vsNothing: number;
 }
 
 export interface ChartOrder {
   bet: ChartBet;
   entries: ChartEntry[];
+  /** Shapes that never come out best, most often on offer first. They are not in the list. */
+  neverBest: NeverBest[];
   /** Share of "best shape beat this shape" evidence that the listed order contradicts, 0..1. */
   disagreement: number;
 }
@@ -52,6 +68,8 @@ interface BetTally {
   /** wins.get(a)?.get(b): weight of deals where shape `a` was the best hold and `b` was on offer for less. */
   wins: Map<string, Map<string, number>>;
   chosen: Map<string, { weight: number; ev: number }>;
+  /** Per shape: deals where a hold of that shape is on offer, and where its best hold beats discarding all. */
+  vsNothing: Map<string, { avail: number; beats: number }>;
 }
 
 export interface StrategyTally {
@@ -65,8 +83,8 @@ export function newTally(): StrategyTally {
     weight: 0,
     unique: 0,
     bets: {
-      1: { wins: new Map(), chosen: new Map() },
-      5: { wins: new Map(), chosen: new Map() },
+      1: { wins: new Map(), chosen: new Map(), vsNothing: new Map() },
+      5: { wins: new Map(), chosen: new Map(), vsNothing: new Map() },
     },
   };
 }
@@ -79,7 +97,7 @@ export function tallyDeal(tally: StrategyTally, dealt: readonly CardId[], weight
   for (let mask = 0; mask < 32; mask++) {
     const held = heldFromMask(dealt, mask);
     dists[mask] = exactDistribution(dealt, held);
-    shapeIds[mask] = classifyHold(held).id;
+    shapeIds[mask] = chartShapeOf(held).id;
     sizes[mask] = held.length;
   }
   tally.weight += weight;
@@ -103,6 +121,22 @@ export function tallyDeal(tally: StrategyTally, dealt: readonly CardId[], weight
       row = new Map();
       t.wins.set(bestShape, row);
     }
+    // Each shape's best hold against discarding everything (mask 0).
+    const bestOfShape = new Map<string, number>();
+    for (let mask = 0; mask < 32; mask++) {
+      const id = shapeIds[mask] as string;
+      const cur = bestOfShape.get(id);
+      if (cur === undefined || compareDist(dists[mask] as Distribution, dists[cur] as Distribution, bet) > 0) {
+        bestOfShape.set(id, mask);
+      }
+    }
+    for (const [id, mask] of bestOfShape) {
+      if (id === NOTHING) continue;
+      const v = t.vsNothing.get(id) ?? { avail: 0, beats: 0 };
+      v.avail += weight;
+      if (compareDist(dists[mask] as Distribution, dists[0] as Distribution, bet) > 0) v.beats += weight;
+      t.vsNothing.set(id, v);
+    }
     const seen = new Set<string>();
     for (let mask = 0; mask < 32; mask++) {
       const other = shapeIds[mask] as string;
@@ -113,6 +147,9 @@ export function tallyDeal(tally: StrategyTally, dealt: readonly CardId[], weight
     }
   }
 }
+
+/** "Discard everything" is the fallback, never a competitor, so the chart always lists it last. */
+export const NOTHING = "nothing";
 
 function winWeight(t: BetTally, a: string, b: string): number {
   return t.wins.get(a)?.get(b) ?? 0;
@@ -127,8 +164,10 @@ function orderShapes(
     const c = t.chosen.get(id) as { weight: number; ev: number };
     return c.ev / c.weight;
   };
-  let order = ids.slice().sort((a, b) => mean(b) - mean(a) || (a < b ? -1 : 1));
-  const cost = (list: string[]): number => {
+  let order = ids.filter((id) => id !== NOTHING).sort((a, b) => mean(b) - mean(a) || (a < b ? -1 : 1));
+  const hasNothing = ids.includes(NOTHING);
+  const cost = (body: string[]): number => {
+    const list = hasNothing ? [...body, NOTHING] : body;
     let total = 0;
     for (let i = 0; i < list.length; i++) {
       for (let j = i + 1; j < list.length; j++) {
@@ -157,6 +196,7 @@ function orderShapes(
       }
     }
   }
+  if (hasNothing) order = [...order, NOTHING];
   let all = 0;
   for (const a of ids) for (const b of ids) if (a !== b) all += winWeight(t, a, b);
   const varies = new Map<string, number>();
@@ -181,12 +221,29 @@ function buildOrder(tally: StrategyTally, bet: ChartBet): ChartOrder {
   const t = tally.bets[bet];
   const ids = [...t.chosen.keys()].sort();
   const { order, disagreement, varies } = orderShapes(t, ids);
+  const vs = (id: string): number => {
+    const v = t.vsNothing.get(id);
+    return v && v.avail > 0 ? v.beats / v.avail : 1;
+  };
+  const neverBest: NeverBest[] = [];
+  for (const [id, v] of t.vsNothing) {
+    if (t.chosen.has(id) || id.endsWith("-extra")) continue;
+    neverBest.push({ id, available: v.avail / tally.weight, vsNothing: v.beats / v.avail });
+  }
+  neverBest.sort((a, b) => b.available - a.available || (a.id < b.id ? -1 : 1));
   return {
     bet,
     disagreement,
+    neverBest,
     entries: order.map((id) => {
       const c = t.chosen.get(id) as { weight: number; ev: number };
-      return { id, share: c.weight / tally.weight, meanEv: c.ev / c.weight, varies: varies.get(id) ?? 0 };
+      return {
+        id,
+        share: c.weight / tally.weight,
+        meanEv: c.ev / c.weight,
+        varies: varies.get(id) ?? 0,
+        vsNothing: id === NOTHING ? 0 : vs(id),
+      };
     }),
   };
 }

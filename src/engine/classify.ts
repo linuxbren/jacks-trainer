@@ -239,9 +239,75 @@ const S = {
 /** Every clean shape the coach can name, in no particular order. The strategy chart reads this. */
 export const ALL_SHAPES: readonly HoldShape[] = Object.values(S);
 
+/**
+ * Chart-only refinements. The coach calls every one of these by one name ("4 to an inside
+ * straight", "3 to a flush"), but the right play depends on how many high cards the hold contains,
+ * so the strategy chart files them separately.
+ */
+const CHART_ONLY: readonly HoldShape[] = [
+  shape(
+    "four-inside-straight-0",
+    "4 to an inside straight with no high cards",
+    "",
+    "Only one rank fills the straight and no card pairs for a payout. Drawing five new cards is worth as much or more.",
+  ),
+  shape(
+    "four-inside-straight-1-2",
+    "4 to an inside straight with 1 or 2 high cards",
+    "",
+    "Only one rank fills the straight. One or two high cards are not enough to make it worth holding over a single high card or two unsuited high cards.",
+  ),
+  shape(
+    "four-inside-straight-3",
+    "4 to an inside straight with 3 high cards",
+    "",
+    "Only one rank fills the straight, but three high cards can also pair up for a payout, which is worth holding.",
+  ),
+  shape(
+    "four-inside-straight-4",
+    "4 to an inside straight with 4 high cards (A-K-Q-J)",
+    "",
+    "Only a ten fills the straight, but any of four high cards can also pair up for a payout, which is worth holding.",
+  ),
+  shape(
+    "three-flush-0-1",
+    "3 to a flush with 0 or 1 high card",
+    "",
+    "A weak flush draw. A single high card or drawing five new cards is better.",
+  ),
+  shape(
+    "three-flush-2",
+    "3 to a flush with 2 high cards",
+    "",
+    "Two suited high cards can pair up for a payout and a third suited card adds a flush draw.",
+  ),
+];
+
+function chartOnlyId(base: string, highs: number): string | null {
+  if (base === "four-inside-straight") {
+    if (highs === 0) return "four-inside-straight-0";
+    if (highs <= 2) return "four-inside-straight-1-2";
+    return highs === 3 ? "four-inside-straight-3" : "four-inside-straight-4";
+  }
+  if (base === "three-flush") return highs >= 2 ? "three-flush-2" : "three-flush-0-1";
+  return null;
+}
+
+/**
+ * The shape the strategy chart files a hold under: the coach's name, except that
+ * "4 to an inside straight" and "3 to a flush" are split by their number of high cards.
+ */
+export function chartShapeOf(ids: readonly CardId[]): HoldShape {
+  const found = classifyHold(ids);
+  const highs = ids.filter((id) => isHighRank(id >> 2)).length;
+  const refined = chartOnlyId(found.id, highs);
+  if (!refined) return found;
+  return CHART_ONLY.find((x) => x.id === refined) as HoldShape;
+}
+
 /** Looks up a clean shape, or the "with an extra card" variant the coach derives for messy holds. */
 export function shapeById(id: string): HoldShape | undefined {
-  const clean = ALL_SHAPES.find((s) => s.id === id);
+  const clean = ALL_SHAPES.find((s) => s.id === id) ?? CHART_ONLY.find((s) => s.id === id);
   if (clean) return clean;
   if (id.endsWith("-extra")) {
     const base = ALL_SHAPES.find((s) => s.id === id.slice(0, -"-extra".length));
@@ -331,7 +397,7 @@ const KQJ_MASK = (1 << 10) | (1 << 11) | (1 << 12);
 function distinctSuits(ids: readonly CardId[]): number {
   let seen = 0;
   for (const id of ids) seen |= 1 << (id & 3);
-  return (seen & 1) + ((seen >> 1) & 1) + ((seen >> 2) & 1) + ((seen >> 3) & 1);
+  return ((seen & 1) + ((seen >> 1) & 1) + ((seen >> 2) & 1) + ((seen >> 3) & 1));
 }
 
 function royalMask(mask: number): boolean {

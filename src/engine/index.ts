@@ -96,7 +96,7 @@ export {
   type MistakeStat,
   type InitialPick,
 } from "./stats";
-export { ALL_SHAPES, shapeById } from "./classify";
+export { ALL_SHAPES, chartShapeOf, shapeById } from "./classify";
 export {
   CHART_BETS,
   buildChart,
@@ -106,6 +106,8 @@ export {
   type ChartBet,
   type ChartEntry,
   type ChartMove,
+  type NeverBest,
+  NOTHING,
   type ChartOrder,
   type StrategyChartData,
   type StrategyTally,
