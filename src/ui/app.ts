@@ -45,14 +45,17 @@ import { cardBackSVG, cardFaceSVG, ensureCardSprite } from "./cardArt";
 import { strategyHtml, type ChartView } from "./strategyView";
 import { Sound } from "./sound";
 import { canSkipPayout, meterAfter, payoutLock, payoutPlan, PAYOUT_FAILSAFE_MS, shouldUnlockOnPageshow, shouldUnlockOnVisible } from "./soundPlan";
+import { Haptics, isNativeApp } from "./haptics";
 import { emptyRecap, recapText, recordRecap, type Recap } from "./recap";
 import { holdPrompt, isTouchDevice } from "./touch";
 import { holdCardsHTML, ruleHTML } from "./cardMarks";
 import {
   freshSave,
+  loadHapticsPref,
   loadRecap,
   loadSave,
   loadSoundPref,
+  writeHapticsPref,
   writeRecap,
   writeSave,
   writeSoundPref,
@@ -91,6 +94,7 @@ export function mount(root: HTMLElement): void {
   // Bit i set = card i animates in (and gets its deal sound) the next time the cards are drawn.
   let freshMask = session.phase === "hold" ? 31 : 0;
   const sound = new Sound(loadSoundPref());
+  const haptics = new Haptics(loadHapticsPref());
   // While a win counts up, the meters show these instead of the session totals.
   let shown: { win: number; credit: number } | null = null;
   let payoutTimer: number | null = null;
@@ -299,6 +303,17 @@ export function mount(root: HTMLElement): void {
   soundVol.addEventListener("change", () => sound.tick(0.5));
   syncSoundControls();
 
+  // Haptics only exist in the iPhone app, so the toggle stays hidden in the browser.
+  const hapticsRow = must("#haptics-row");
+  const hapticsOn = must("#haptics-on") as HTMLInputElement;
+  hapticsRow.hidden = !isNativeApp();
+  hapticsOn.checked = haptics.on;
+  hapticsOn.addEventListener("change", () => {
+    haptics.setPref({ on: hapticsOn.checked });
+    writeHapticsPref({ on: haptics.on });
+    haptics.fire("hold");
+  });
+
   if (session.phase === "hold") scheduleAnalysis();
   render();
 
@@ -306,6 +321,7 @@ export function mount(root: HTMLElement): void {
     if (isPayingOut() || session.phase !== "hold") return;
     session = toggleHold(session, index);
     sound.hold((session.holds & (1 << index)) !== 0);
+    haptics.fire("hold");
     render();
   }
 
@@ -393,6 +409,7 @@ export function mount(root: HTMLElement): void {
     initialPick = markTrainerChose(initialPick);
     session = setHolds(session, analysis.best.mask);
     sound.hold(true);
+    haptics.fire("hold");
     paused = true;
     status = "Best hold set. Press DRAW.";
     render();
@@ -409,6 +426,7 @@ export function mount(root: HTMLElement): void {
       return;
     }
     clearPayout({ cut: false, render: false });
+    haptics.fire("deal");
     session = result.session;
     practice = { ...practice, hand: pd?.practice === true };
     analysis = null;
@@ -471,7 +489,9 @@ export function mount(root: HTMLElement): void {
     initialPick = emptyInitialPick();
     freshMask = replaced;
     const dealMs = playDeals(replaced);
+    haptics.fire("deal");
     if (result.payout > 0 && isPaying(result.category)) {
+      haptics.fire("win");
       startPayout(result.payout, creditsBefore, dealMs + 140, result.category);
     }
     lastMiss = decision.optimal ? null : { dealt, decision };
@@ -1010,6 +1030,7 @@ function template(): string {
       <div class="sound-row">
         <label><input type="checkbox" id="sound-on" /> <span>Sound effects</span></label>
         <label class="vol"><span>Volume</span> <input type="range" id="sound-vol" min="0" max="100" step="5" aria-label="Volume" /></label>
+        <label id="haptics-row" hidden><input type="checkbox" id="haptics-on" /> <span>Haptics</span></label>
       </div>
       <h3>BANKROLL</h3>
       <div class="stack">

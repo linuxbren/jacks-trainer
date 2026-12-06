@@ -8,6 +8,7 @@ import {
   type Session,
   type TrainerStats,
 } from "../engine";
+import { normalizeHapticsPref, type HapticsPref } from "./haptics";
 import { normalizeRecap, type Recap } from "./recap";
 import { normalizeSoundPref, type SoundPref } from "./soundPlan";
 
@@ -145,5 +146,24 @@ export function writeRecap(recap: Recap): void {
     localStorage.setItem(RECAP_KEY, JSON.stringify(recap));
   } catch {
     // Same as the other saves: never block play.
+  }
+}
+
+const HAPTICS_KEY = "jacks-trainer.haptics.v1";
+
+export function loadHapticsPref(): HapticsPref {
+  try {
+    const raw = localStorage.getItem(HAPTICS_KEY);
+    return normalizeHapticsPref(raw ? JSON.parse(raw) : null);
+  } catch {
+    return normalizeHapticsPref(null);
+  }
+}
+
+export function writeHapticsPref(pref: HapticsPref): void {
+  try {
+    localStorage.setItem(HAPTICS_KEY, JSON.stringify(pref));
+  } catch {
+    // Never block play on a failed save.
   }
 }

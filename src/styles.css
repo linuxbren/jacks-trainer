@@ -871,6 +871,7 @@ dialog .row-end { display: flex; justify-content: flex-end; gap: 8px; margin-top
 .sound-row { display: grid; gap: 8px; margin: 8px 0 14px; }
 .sound-row label { display: flex; align-items: center; gap: 10px; letter-spacing: 0.06em; }
 .sound-row .vol input { flex: 1; accent-color: var(--gold-deep); }
+.sound-row label[hidden] { display: none; }
 
 /*
  * Portrait phones: the cards are width-bound (five across), so the machine zone has spare height
@@ -908,3 +909,22 @@ dialog .row-end { display: flex; justify-content: flex-end; gap: 8px; margin-top
 .practice-badge span { font-family: Georgia, serif; min-width: 0; }
 .practice-note { margin: -6px 0 12px; padding: 8px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.04); }
 .practice-note.denied { background: rgba(255, 107, 87, 0.14); border: 1px solid #ff6b57; color: #ffd0c8; }
+
+/*
+ * iPhone app only (class set by setupNativeApp). The web build never gets this class.
+ * No rubber-band bounce, no long-press callouts or text selection, no double-tap zoom.
+ */
+html.native,
+html.native body {
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+html.native * {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+html.native dialog { -webkit-user-select: none; user-select: none; }
