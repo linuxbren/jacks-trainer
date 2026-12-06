@@ -184,6 +184,8 @@ describe("payout skip guard", () => {
     expect(canSkipPayout(350)).toBe(true);
     expect(canSkipPayout(12_000)).toBe(true);
     expect(canSkipPayout(Number.NaN)).toBe(false);
+    expect(canSkipPayout(-1)).toBe(false);
+    expect(canSkipPayout(-690)).toBe(false);
   });
 });
 

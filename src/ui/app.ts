@@ -523,8 +523,9 @@ export function mount(root: HTMLElement): void {
       setMeters();
     };
     payoutTimer = window.setTimeout(step, delayMs);
-    payoutStartedAt = performance.now();
-    payoutUntil = payoutStartedAt + lock.lockMs;
+    const now = performance.now();
+    payoutStartedAt = now + delayMs; // guard runs from the start of the count-up
+    payoutUntil = now + lock.lockMs;
     payoutUnlockTimer = window.setTimeout(() => clearPayout({ cut: false, render: true }), lock.lockMs);
     payoutFailsafeTimer = window.setTimeout(() => finishPayout(true), PAYOUT_FAILSAFE_MS);
   }
