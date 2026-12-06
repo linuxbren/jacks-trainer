@@ -42,8 +42,8 @@ Takes the App Store screenshots at **1320 × 2868** (6.9" iPhone). The test fail
 | `01-fresh-bet` | Fresh install on the bet screen: 5 coins, 1,000 credits, empty record, Pause |
 | `02-pause-miss-two-columns` | A♥ K♥ Q♥ J♥ 9♥ dealt, all five held (a flush), DRAW pressed in Pause: "Your hold" and "Best hold" side by side (4 to a royal wins) |
 | `03-big-win-count-up` | 10♥ J♥ Q♥ K♥ held, A♥ next, 5 coins: DRAW pays 4,000 for a royal flush; the shot is taken 1.4 s into the WIN count-up (about 3.3 s long) |
-| `04-stats-record` | STATS with a populated record (180 hands, about 83% optimal, several leaks) |
-| `05-strategy-chart` | The strategy chart, opened from MENU > STRATEGY CHART |
+| `04-stats-record` | STATS with a populated record (180 hands, about 83% optimal, several leaks). The shot is the **top** of the dialog (tiles and the start of the leak table), with no button focused. |
+| `05-strategy-chart` | The strategy chart, opened from SEE PAYS > STRATEGY CHART (the Menu entry can sit below the fold) |
 
 ```bash
 npm ci && npm run ios:sync

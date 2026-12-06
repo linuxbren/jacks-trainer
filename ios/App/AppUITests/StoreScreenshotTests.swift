@@ -56,18 +56,38 @@ final class StoreScreenshotTests: XCTestCase {
         capture("03-big-win-count-up")
         app.terminate()
 
-        // 4. STATS with a populated record (180 hands).
+        // 4. STATS with a populated record (180 hands). Capture the top: the tiles and the
+        //    start of the leak table, with no button focused (CLOSE would scroll to the bottom
+        //    and leave a focus ring).
         app = launch(StoreSeeds.stats)
-        control(app, "STATS").tap()
-        _ = control(app, "CLOSE")
+        let statsBtn = control(app, "STATS")
+        XCTAssertTrue(statsBtn.isHittable, "STATS is not hittable.\n\(app.debugDescription)")
+        statsBtn.tap()
+        let record = labeled(app, exactly: "RECORD")
+        XCTAssertTrue(record.waitForExistence(timeout: 10), "The STATS dialog never opened.\n\(app.debugDescription)")
+        let optimal = labeled(app, containing: "OPTIMAL")
+        // If a previous lookup left the dialog scrolled down, swipe until the tiles are on screen.
+        for _ in 0..<4 where !optimal.isHittable {
+            app.swipeDown()
+        }
+        XCTAssertTrue(optimal.waitForExistence(timeout: 5) && optimal.isHittable, "STATS tiles were not on screen.\n\(app.debugDescription)")
+        // Tap the heading so no button (RESET STATS / CLOSE) keeps a focus ring.
+        if record.isHittable { record.tap() }
         settle()
         capture("04-stats-record")
         app.terminate()
 
-        // 5. The strategy chart, opened from the Menu.
+        // 5. The strategy chart, opened from SEE PAYS (its STRATEGY CHART button sits beside
+        //    CLOSE near the top, so it is on screen; the Menu's can sit below the fold).
         app = launch(StoreSeeds.strategyChart)
-        control(app, "MENU").tap()
-        control(app, "STRATEGY CHART").tap()
+        let seePays = control(app, "SEE PAYS")
+        XCTAssertTrue(seePays.isHittable, "SEE PAYS is not hittable.\n\(app.debugDescription)")
+        seePays.tap()
+        let paysTitle = labeled(app, exactly: "SEE PAYS")
+        XCTAssertTrue(paysTitle.waitForExistence(timeout: 10), "The SEE PAYS dialog never opened.\n\(app.debugDescription)")
+        let chartBtn = control(app, "STRATEGY CHART")
+        XCTAssertTrue(chartBtn.waitForExistence(timeout: 10) && chartBtn.isHittable, "STRATEGY CHART in SEE PAYS is not hittable.\n\(app.debugDescription)")
+        chartBtn.tap()
         let title = labeled(app, exactly: "STRATEGY")
         XCTAssertTrue(title.waitForExistence(timeout: 10), "The strategy chart never opened.\n\(app.debugDescription)")
         settle()
