@@ -5,6 +5,11 @@ export interface SituationStat {
   optimal: number;
   evLost: number;
   /**
+   * Sum of expected credits given up, per coin (each hand's gap / wager).
+   * null when a legacy credits total cannot be converted.
+   */
+  evLostPerCoin: number | null;
+  /**
    * Hands of this type scored for a first-try hold (may lag `faced` on
    * records saved before first-try tracking existed).
    */
@@ -21,6 +26,7 @@ export interface MistakeStat {
   playedLabel: string;
   count: number;
   evLost: number;
+  evLostPerCoin: number | null;
 }
 
 export interface TrainerStats {
@@ -35,6 +41,11 @@ export interface TrainerStats {
   initialOptimalHands: number;
   /** Sum of expected credits given up. Ties contribute 0. */
   evLost: number;
+  /**
+   * Sum of expected credits given up, per coin (each hand's gap / wager).
+   * null when a legacy credits total cannot be converted.
+   */
+  evLostPerCoin: number | null;
   wagered: number;
   /** Sum of the expected payout of the hold that was drawn. */
   playedEvSum: number;
@@ -77,6 +88,8 @@ export interface StatsSummary {
   initialOptimalPct: number;
   evLost: number;
   evLostPerHand: number;
+  evLostPerCoin: number | null;
+  evLostPerCoinPerHand: number | null;
   wagered: number;
   /** Expected payout / credits wagered, from the holds that were drawn. */
   playedReturn: number;
@@ -131,6 +144,56 @@ export function resolveInitialOptimal(pick: InitialPick, finalOptimal: boolean):
   return pick.captured ? pick.optimal : finalOptimal;
 }
 
+
+/** Credits given up on one hand, as a per-coin value. */
+export function evLostCreditsToPerCoin(credits: number, wagered: number): number {
+  return wagered > 0 ? credits / wagered : 0;
+}
+
+/**
+ * The bet every hand used, when that can be known from the totals.
+ * Bets are 1–5 credits, so an average of 1 or 5 is unambiguous. A single
+ * hand uses its wager. Averages of 2, 3, or 4 could be a mix of bets, so
+ * those stay unconverted rather than being silently mislabeled.
+ */
+export function uniformBet(wagered: number, hands: number): number | null {
+  if (!Number.isFinite(wagered) || !Number.isFinite(hands) || hands <= 0 || wagered <= 0) return null;
+  const avg = wagered / hands;
+  if (avg === 1 || avg === 5) return avg;
+  if (hands === 1 && Number.isInteger(avg) && avg >= 1 && avg <= 5) return avg;
+  return null;
+}
+
+/** Convert a stored credits total when the wager is unambiguous, otherwise null. */
+export function deriveEvLostPerCoin(evLost: number, wagered: number, hands: number): number | null {
+  if (!Number.isFinite(evLost)) return null;
+  if (evLost === 0) return 0;
+  const bet = uniformBet(wagered, hands);
+  return bet == null ? null : evLost / bet;
+}
+
+function storedOrDerivedPerCoin(stored: unknown, evLost: number, bet: number | null): number | null {
+  if (typeof stored === "number" && Number.isFinite(stored)) return stored;
+  if (evLost === 0) return 0;
+  return bet == null ? null : evLost / bet;
+}
+
+function addPerCoin(prev: number | null, delta: number): number | null {
+  return prev == null ? null : prev + delta;
+}
+
+/** A new or empty record starts at 0; an unconverted legacy total stays unknown. */
+function existingPerCoin(prev: number | null | undefined, prevCredits: number): number | null {
+  if (typeof prev === "number" && Number.isFinite(prev)) return prev;
+  return prevCredits === 0 ? 0 : null;
+}
+
+/** "12.426 / coin" when a per-coin total is known, otherwise "12.426 (credits)". */
+export function formatEvLost(perCoin: number | null | undefined, credits: number): string {
+  if (perCoin != null && Number.isFinite(perCoin)) return `${perCoin.toFixed(3)} / coin`;
+  return `${credits.toFixed(3)} (credits)`;
+}
+
 export function emptyStats(): TrainerStats {
   return {
     hands: 0,
@@ -138,6 +201,7 @@ export function emptyStats(): TrainerStats {
     initialHands: 0,
     initialOptimalHands: 0,
     evLost: 0,
+    evLostPerCoin: 0,
     wagered: 0,
     playedEvSum: 0,
     optimalEvSum: 0,
@@ -147,11 +211,12 @@ export function emptyStats(): TrainerStats {
   };
 }
 
-function situationFields(sit: Partial<SituationStat> | undefined): Pick<SituationStat, "faced" | "optimal" | "evLost" | "initialFaced" | "initialOptimal"> {
+function situationFields(sit: Partial<SituationStat> | undefined): Pick<SituationStat, "faced" | "optimal" | "evLost" | "evLostPerCoin" | "initialFaced" | "initialOptimal"> {
   return {
     faced: sit?.faced ?? 0,
     optimal: sit?.optimal ?? 0,
     evLost: sit?.evLost ?? 0,
+    evLostPerCoin: existingPerCoin(sit?.evLostPerCoin, sit?.evLost ?? 0),
     initialFaced: sit?.initialFaced ?? 0,
     initialOptimal: sit?.initialOptimal ?? 0,
   };
@@ -159,6 +224,7 @@ function situationFields(sit: Partial<SituationStat> | undefined): Pick<Situatio
 
 export function recordDecision(stats: TrainerStats, d: DecisionRecord): TrainerStats {
   const gap = d.optimal ? 0 : Math.max(0, d.evLost);
+  const gapPerCoin = evLostCreditsToPerCoin(gap, d.wagered);
   const situationId = d.optimal ? d.playedId : d.optimalId;
   const situationLabel = d.optimal ? d.playedLabel : d.optimalLabel;
   const prev = situationFields(stats.situations[situationId]);
@@ -168,6 +234,7 @@ export function recordDecision(stats: TrainerStats, d: DecisionRecord): TrainerS
     faced: prev.faced + 1,
     optimal: prev.optimal + (d.optimal ? 1 : 0),
     evLost: prev.evLost + gap,
+    evLostPerCoin: addPerCoin(prev.evLostPerCoin, gapPerCoin),
     initialFaced: prev.initialFaced + 1,
     initialOptimal: prev.initialOptimal + (d.initialOptimal ? 1 : 0),
   };
@@ -186,6 +253,7 @@ export function recordDecision(stats: TrainerStats, d: DecisionRecord): TrainerS
         playedLabel: d.playedLabel,
         count: (was?.count ?? 0) + 1,
         evLost: (was?.evLost ?? 0) + gap,
+        evLostPerCoin: addPerCoin(existingPerCoin(was?.evLostPerCoin, was?.evLost ?? 0), gapPerCoin),
       },
     };
   }
@@ -195,6 +263,7 @@ export function recordDecision(stats: TrainerStats, d: DecisionRecord): TrainerS
     initialHands: (stats.initialHands ?? 0) + 1,
     initialOptimalHands: (stats.initialOptimalHands ?? 0) + (d.initialOptimal ? 1 : 0),
     evLost: stats.evLost + gap,
+    evLostPerCoin: addPerCoin(existingPerCoin(stats.evLostPerCoin, stats.evLost), gapPerCoin),
     wagered: stats.wagered + d.wagered,
     playedEvSum: stats.playedEvSum + d.playedEv,
     optimalEvSum: stats.optimalEvSum + d.optimalEv,
@@ -227,6 +296,7 @@ export function normalizeStats(value: unknown): TrainerStats | null {
   ) {
     return null;
   }
+  const sessionBet = uniformBet(s.wagered as number, s.hands as number);
   const situations: Record<string, SituationStat> = {};
   for (const [key, raw] of Object.entries(s.situations)) {
     if (!raw || typeof raw !== "object") continue;
@@ -241,8 +311,26 @@ export function normalizeStats(value: unknown): TrainerStats | null {
       faced,
       optimal,
       evLost,
+      evLostPerCoin: storedOrDerivedPerCoin(sit.evLostPerCoin, evLost, sessionBet),
       initialFaced: Number.isFinite(sit.initialFaced) ? (sit.initialFaced as number) : 0,
       initialOptimal: Number.isFinite(sit.initialOptimal) ? (sit.initialOptimal as number) : 0,
+    };
+  }
+  const mistakes: Record<string, MistakeStat> = {};
+  for (const [key, raw] of Object.entries(s.mistakes)) {
+    if (!raw || typeof raw !== "object") continue;
+    const m = raw as Partial<MistakeStat>;
+    if (typeof m.id !== "string") continue;
+    const evLost = Number.isFinite(m.evLost) ? (m.evLost as number) : 0;
+    mistakes[key] = {
+      id: m.id,
+      optimalId: typeof m.optimalId === "string" ? m.optimalId : "",
+      optimalLabel: typeof m.optimalLabel === "string" ? m.optimalLabel : "",
+      playedId: typeof m.playedId === "string" ? m.playedId : "",
+      playedLabel: typeof m.playedLabel === "string" ? m.playedLabel : "",
+      count: Number.isFinite(m.count) ? (m.count as number) : 0,
+      evLost,
+      evLostPerCoin: storedOrDerivedPerCoin(m.evLostPerCoin, evLost, sessionBet),
     };
   }
   return {
@@ -251,12 +339,13 @@ export function normalizeStats(value: unknown): TrainerStats | null {
     initialHands: Number.isFinite(s.initialHands) ? (s.initialHands as number) : 0,
     initialOptimalHands: Number.isFinite(s.initialOptimalHands) ? (s.initialOptimalHands as number) : 0,
     evLost: s.evLost as number,
+    evLostPerCoin: storedOrDerivedPerCoin(s.evLostPerCoin, s.evLost as number, sessionBet),
     wagered: s.wagered as number,
     playedEvSum: s.playedEvSum as number,
     optimalEvSum: s.optimalEvSum as number,
     actualPayout: s.actualPayout as number,
     situations,
-    mistakes: s.mistakes as TrainerStats["mistakes"],
+    mistakes,
   };
 }
 
@@ -275,6 +364,8 @@ export function summarizeStats(stats: TrainerStats): StatsSummary {
     initialOptimalPct: initialHands ? initialOptimalHands / initialHands : 0,
     evLost: stats.evLost,
     evLostPerHand: hands ? stats.evLost / hands : 0,
+    evLostPerCoin: stats.evLostPerCoin,
+    evLostPerCoinPerHand: stats.evLostPerCoin == null ? null : hands ? stats.evLostPerCoin / hands : 0,
     wagered,
     playedReturn: wagered ? stats.playedEvSum / wagered : 0,
     optimalReturn: wagered ? stats.optimalEvSum / wagered : 0,

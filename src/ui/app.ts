@@ -23,6 +23,7 @@ import {
   reviewDecision,
   setCredits,
   setHolds,
+  formatEvLost,
   summarizeStats,
   suitOf,
   toggleHold,
@@ -669,7 +670,7 @@ export function mount(root: HTMLElement): void {
           chip(formatInt(recap.best), "BEST"),
           chip(pct(summary.optimalPct, 0), "OPTIMAL"),
           chip(summary.initialHands ? pct(summary.initialOptimalPct, 0) : "—", "FIRST TRY"),
-          chip(formatEv(summary.evLost), "EV LOST"),
+          chip(formatEvLost(summary.evLostPerCoin, summary.evLost), "EV LOST"),
         ].join("")
       : "";
     return `
@@ -761,8 +762,8 @@ export function mount(root: HTMLElement): void {
           <div class="stat"><span>HANDS</span><strong>${summary.optimalHands} / ${summary.hands}</strong></div>
           <div class="stat"><span>FIRST-TRY OPTIMAL</span><strong>${summary.initialHands ? pct(summary.initialOptimalPct, 1) : "—"}</strong></div>
           <div class="stat"><span>FIRST-TRY MISSES</span><strong>${summary.initialHands ? formatInt(summary.initialMisses) : "—"}</strong></div>
-          <div class="stat"><span>EV LOST</span><strong>${formatEv(summary.evLost)}</strong></div>
-          <div class="stat"><span>EV LOST / HAND</span><strong>${formatEv(summary.evLostPerHand)}</strong></div>
+          <div class="stat"><span>EV LOST</span><strong>${formatEvLost(summary.evLostPerCoin, summary.evLost)}</strong></div>
+          <div class="stat"><span>EV LOST / HAND</span><strong>${formatEvLost(summary.evLostPerCoinPerHand, summary.evLostPerHand)}</strong></div>
           <div class="stat"><span>YOUR EV RETURN</span><strong>${pct(summary.playedReturn)}</strong></div>
           <div class="stat"><span>OPTIMAL ON THESE BETS</span><strong>${pct(summary.optimalReturn)}</strong></div>
         </div>
@@ -776,7 +777,7 @@ export function mount(root: HTMLElement): void {
                   const missed = row.faced - row.optimal;
                   const rate = row.faced ? missed / row.faced : 0;
                   const firstMiss = row.initialFaced ? String(row.initialFaced - row.initialOptimal) : "—";
-                  return `<tr><td>${esc(row.label)}<div class="bar"><i style="width:${Math.round(rate * 100)}%"></i></div></td><td>${row.faced}</td><td>${missed}</td><td>${firstMiss}</td><td>${formatEv(row.evLost)}</td></tr>`;
+                  return `<tr><td>${esc(row.label)}<div class="bar"><i style="width:${Math.round(rate * 100)}%"></i></div></td><td>${row.faced}</td><td>${missed}</td><td>${firstMiss}</td><td class="ev-lost">${formatEvLost(row.evLostPerCoin, row.evLost)}</td></tr>`;
                 })
                 .join("")}
             </tbody></table>`

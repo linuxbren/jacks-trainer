@@ -720,7 +720,7 @@ dialog h3 { font-size: 16px; margin-top: 12px; }
 }
 
 .stat span { display: block; font-size: 11px; letter-spacing: 0.12em; color: #c8a25a; }
-.stat strong { font-family: var(--font-digital); font-size: 22px; font-weight: 400; color: var(--gold); }
+.stat strong { font-family: var(--font-digital); font-size: 22px; font-weight: 400; color: var(--gold); white-space: nowrap; }
 
 table.leaks {
   width: 100%;
@@ -736,6 +736,7 @@ table.leaks th, table.leaks td {
 }
 
 table.leaks th { letter-spacing: 0.08em; font-size: 11px; color: #c8a25a; }
+table.leaks td.ev-lost { white-space: nowrap; text-align: right; }
 
 .miss-list { margin: 0 0 12px; padding-left: 18px; }
 .miss-list li { margin: 4px 0; font-family: Georgia, serif; }
