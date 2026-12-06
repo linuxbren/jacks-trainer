@@ -21,7 +21,7 @@ Hold Right: Jacks or Better
 ## Promotional text
 
 ```text
-A 9/6 Jacks or Better cabinet with a coach that pauses or reviews your holds, explains why, and tracks perfect-play streaks. Works offline. Collects no data.
+A 9/6 Jacks or Better cabinet with a coach that can pause before a missed draw, explains why, and tracks perfect-play streaks. Works offline. Collects no data.
 ```
 
 ## Description
@@ -33,11 +33,9 @@ Bet one to five credits per hand. The pay table is the standard 9/6 full-pay sch
 
 Choose how closely the trainer watches you:
 
-Off — play the game. Every hand is still scored, so your record stays honest.
+Off — play freely, and after a missed draw see the best hold and why.
 
-Pause — DRAW stops when your hold is worth less than the best hold. Fix the cards, apply the best hold, or draw anyway.
-
-Review — the draw goes through, then the app shows the best hold and the reason.
+Pause — stop before DRAW on a miss, with the best hold marked.
 
 A hold counts as perfect when its expected value ties the best play. Only a strictly lower value is a mistake. After each hand, a short recap shows how your hold compared with the best one. The app also tracks first-try perfect-play streaks — a Pause correction or Apply best hold does not count as a first-try hit — and remembers your best streak.
 
