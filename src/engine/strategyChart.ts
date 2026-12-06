@@ -272,6 +272,8 @@ export function chartMoves(chart: StrategyChartData): ChartMove[] {
   const ids = new Set([...lowRank.keys(), ...fiveRank.keys()]);
   const moves: ChartMove[] = [];
   for (const id of ids) {
+    // Nothing is always last; its number only moves because rows above it come and go.
+    if (id === NOTHING) continue;
     const low = lowRank.get(id) ?? 0;
     const five = fiveRank.get(id) ?? 0;
     if (low !== five) moves.push({ id, low, five });
