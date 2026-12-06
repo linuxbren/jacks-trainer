@@ -181,6 +181,13 @@ const S = {
     "Two high cards of different suits can still make a paying pair.",
     { plural: true },
   ),
+  threeUnsuitedHigh: shape(
+    "three-unsuited-high",
+    "3 unsuited high cards (K-Q-J)",
+    "",
+    "Keep all three. Any jack, queen, or king you draw makes a paying pair, and the three cards still draw to a straight. That beats keeping just two of them.",
+    { plural: true },
+  ),
   oneHigh: shape(
     "one-high",
     "single high card",
@@ -256,6 +263,7 @@ const EXTRA_BLURB: Record<string, string> = {
   "four-inside-straight": "Hold the four straight cards alone.",
   "two-suited-high": "Hold the two suited high cards alone.",
   "two-unsuited-high": "Hold the two high cards alone.",
+  "three-unsuited-high": "Hold the king, queen, and jack alone. Other cards only get in the way.",
 };
 
 function extraShape(base: HoldShape, extraCount: number): HoldShape {
@@ -317,6 +325,15 @@ function factsOf(ids: readonly CardId[]): HandFacts {
   };
 }
 
+/** Jack, queen, and king, the only three high cards worth holding together when no two share a suit. */
+const KQJ_MASK = (1 << 10) | (1 << 11) | (1 << 12);
+
+function distinctSuits(ids: readonly CardId[]): number {
+  let seen = 0;
+  for (const id of ids) seen |= 1 << (id & 3);
+  return (seen & 1) + ((seen >> 1) & 1) + ((seen >> 2) & 1) + ((seen >> 3) & 1);
+}
+
 function royalMask(mask: number): boolean {
   return mask !== 0 && (mask & ~((1 << 0) | (1 << 9) | (1 << 10) | (1 << 11) | (1 << 12))) === 0;
 }
@@ -355,6 +372,7 @@ function exactShape(ids: readonly CardId[]): HoldShape | null {
     if (completers === 1) return S.fourInside;
   }
   if (f.n === 3 && f.suited && f.distinct && isStraightSubset(f.mask)) return S.threeSf;
+  if (f.n === 3 && f.distinct && f.mask === KQJ_MASK && distinctSuits(ids) === 3) return S.threeUnsuitedHigh;
   if (f.n === 2 && f.distinct) {
     const r0 = (ids[0] as number) >> 2;
     const r1 = (ids[1] as number) >> 2;
@@ -421,6 +439,9 @@ function isTwoSuitedHigh(ids: readonly CardId[]): boolean {
 function isSuitedTen(ids: readonly CardId[]): boolean {
   return exactShape(ids)?.id === "suited-high-ten";
 }
+function isThreeUnsuited(ids: readonly CardId[]): boolean {
+  return exactShape(ids)?.id === "three-unsuited-high";
+}
 function isTwoUnsuited(ids: readonly CardId[]): boolean {
   return exactShape(ids)?.id === "two-unsuited-high";
 }
@@ -444,6 +465,7 @@ const SUBSETS: readonly SubsetPattern[] = [
   { size: 3, shape: S.threeSf, test: isThreeSf },
   { size: 2, shape: S.twoSuitedHigh, test: isTwoSuitedHigh },
   { size: 2, shape: S.suitedHighTen, test: isSuitedTen },
+  { size: 3, shape: S.threeUnsuitedHigh, test: isThreeUnsuited },
   { size: 2, shape: S.twoUnsuitedHigh, test: isTwoUnsuited },
   { size: 1, shape: S.oneHigh, test: isOneHigh },
 ];

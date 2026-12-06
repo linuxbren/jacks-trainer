@@ -28,6 +28,14 @@ describe("strategy categories", () => {
     expect(classifyHold(parseHand("Kh Qh Jh")).label).toBe("3 to a royal");
     expect(classifyHold(parseHand("Kh Qh")).label).toBe("two suited high cards");
     expect(classifyHold(parseHand("Kh Qd")).label).toBe("two unsuited high cards");
+    expect(classifyHold(parseHand("Kh Qd Jc")).label).toBe("3 unsuited high cards (K-Q-J)");
+    expect(classifyHold(parseHand("Kh Qd Jc 4s")).label).toBe("3 unsuited high cards (K-Q-J) with an extra card");
+    // Other three-high-card holds are not a named pattern; they keep the old messy-hold names.
+    expect(classifyHold(parseHand("Ah Kd Qc")).label).toBe("two unsuited high cards with an extra card");
+    // Two of the three sharing a suit is a suited pair plus a card, not "unsuited".
+    expect(classifyHold(parseHand("Kh Qh Jc")).label).toBe("two suited high cards with an extra card");
+    // All one suit is a royal draw, not this shape.
+    expect(classifyHold(parseHand("Kh Qh Jh")).label).toBe("3 to a royal");
     expect(classifyHold(parseHand("Kh Th")).label).toBe("suited high card and ten");
     expect(classifyHold(parseHand("Kh")).label).toBe("single high card");
     expect(classifyHold([]).label).toBe("nothing");
@@ -175,5 +183,22 @@ describe("suit canonical key", () => {
     const pairB = [cardId(12, 1), cardId(12, 0), cardId(0, 1), cardId(1, 2), cardId(2, 3)];
     expect(canonicalKey(pairA)).toBe(canonicalKey(pairB));
     expect(canonicalKey(parseHand("Ac Kc Kd 2h 3s"))).not.toBe(canonicalKey(parseHand("Ac Qc Kd 2h 3s")));
+  });
+});
+
+describe("K-Q-J unsuited", () => {
+  it("is named as the three-card hold the coach recommends, not as two cards with a kicker", () => {
+    const dealt = parseHand("Qd Jc Ks 5s 3c");
+    for (const bet of [1, 5]) {
+      const analysis = analyzeHand(dealt, bet);
+      expect(analysis.best.heldIds.length).toBe(3);
+      expect(analysis.best.shape.label).toBe("3 unsuited high cards (K-Q-J)");
+      const twoHigh = analysis.holds[maskOf([0, 1])] as (typeof analysis.holds)[number];
+      const review = reviewDecision(analysis, twoHigh.mask);
+      expect(review.optimal).toBe(false);
+      expect(review.rule).toBe("3 unsuited high cards (K-Q-J) beat two unsuited high cards.");
+      expect(review.reason).toContain("Keep all three");
+      expect(review.reason).not.toContain("alone");
+    }
   });
 });
