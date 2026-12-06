@@ -21,29 +21,31 @@ Hold Right: Jacks or Better
 ## Promotional text
 
 ```text
-A 9/6 Jacks or Better cabinet with a coach that can pause before a missed draw, explains why, and tracks perfect-play streaks. Works offline. Collects no data.
+Play 9/6 Jacks or Better and learn the right hold. In Pause mode the trainer stops a bad draw and shows the best play. Works offline. Collects no data.
 ```
 
 ## Description
 
 ```text
-Hold Right is a full-pay 9/6 Jacks or Better trainer in a casino-cabinet layout. Deal, hold, and draw, then let the coach show you which cards to keep and why.
+Hold Right is a 9/6 Jacks or Better trainer built like a casino video poker machine. Deal, hold and draw, and the trainer shows you which cards to keep and why.
 
-Bet one to five credits per hand. The pay table is the standard 9/6 full-pay schedule: a full house pays 9, a flush pays 6, a royal flush pays 250 per credit, and 4,000 credits when you bet five. That five-credit royal is why the best hold can change with the size of the bet. Under perfect play, the schedule's expected return is 99.54% of credits bet at five credits, and 98.37% at one to four. Credits have no cash value.
+The pay table is full-pay 9/6: a full house pays 9, a flush pays 6, and a royal flush pays 4,000 at max bet. Play every hand perfectly and the game pays back 99.54% at max bet.
 
-Choose how closely the trainer watches you:
+Two trainer modes:
+• Off: just play. If you miss, you'll see the best hold after the draw.
+• Pause: if your hold isn't the best, DRAW stops and shows you the best one.
 
-Off — play freely, and after a missed draw see the best hold and why.
+Every hand is checked against the exact math for all 32 ways to hold it. A hold that ties the best one counts as perfect.
 
-Pause — stop before DRAW on a miss, with the best hold marked.
+Also in the app:
+• Strategy chart: the order of holds for max bet and for 1–4 coins, in plain poker terms.
+• Practice my misses: about half your deals become hands like the ones you miss most.
+• Stats: how often you play perfectly, what mistakes cost per coin, and where you lose value.
+• Streaks, a last-hand recap, and optional haptics.
 
-A hold counts as perfect when its expected value ties the best play. Only a strictly lower value is a mistake. After each hand, a short recap shows how your hold compared with the best one. The app also tracks first-try perfect-play streaks — a Pause correction or Apply best hold does not count as a first-try hit — and remembers your best streak.
+No ads, no account, and no internet needed. Hold Right collects no data. Everything stays on your device.
 
-STATS reports the percent of hands you played optimally, the expected credits given up, the return gap against the 99.54% five-credit benchmark, and which situations you miss most.
-
-On iPhone, a Menu toggle turns optional haptics on or off. Play is entirely offline: there is no account, no ads, and no network requirement. Hold Right collects no data. Credits, trainer settings, and your play record stay on this device.
-
-This is a practice trainer, not a wagering game.
+Credits have no cash value. This is a practice trainer, not a gambling game.
 ```
 
 ## Keywords
@@ -57,13 +59,13 @@ videopoker,poker,practice,strategy,cards,casino,coach,fullpay,royalflush,offline
 ## Support URL
 
 ```text
-https://linuxbren.github.io/jacks-trainer/
+https://postrockfoundry.com/
 ```
 
 ## Privacy URL
 
 ```text
-https://linuxbren.github.io/jacks-trainer/privacy.html
+https://postrockfoundry.com/jackstrainerprivacy
 ```
 
 ## Category suggestions
@@ -79,7 +81,7 @@ The app is a simulated video-poker game that uses credits with no cash value. Th
 
 ## Privacy label
 
-**Data Not Collected.** Hold Right collects no data. Credits, trainer settings, and the play record stay on the device. No accounts, no ads, no tracking, no network requests. This matches the privacy policy at the Privacy URL above.
+**Data Not Collected.** Hold Right collects no data. Credits, trainer settings, and the play record stay on the device. No accounts, no ads, no tracking, no network requests. This matches the privacy policy at https://postrockfoundry.com/jackstrainerprivacy.
 
 ## Character counts
 
@@ -89,8 +91,8 @@ Produced by `python3 store/count-listing.py --markdown` from the ` ```text ` blo
 | --- | ---: | ---: | --- |
 | name | 27 | 30 | 3 left |
 | subtitle | 24 | 30 | 6 left |
-| promotional text | 157 | 170 | 13 left |
-| description | 1735 | 4000 | 2265 left |
+| promotional text | 151 | 170 | 19 left |
+| description | 1155 | 4000 | 2845 left |
 | keywords | 96 | 100 | 4 left |
-| support URL | 42 | — | ok |
-| privacy URL | 54 | — | ok |
+| support URL | 28 | — | ok |
+| privacy URL | 47 | — | ok |
