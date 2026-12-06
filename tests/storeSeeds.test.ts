@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { analyzeHand, draw, parseHand, reviewDecision, summarizeStats } from "../src/engine";
 import { loadSave } from "../src/ui/storage";
-import { RECAP_KEY, SAVE_KEY, SEEDS_PATH, SOUND_KEY, seeds, seedsSwift } from "../scripts/storeSeeds";
+import { RECAP_KEY, SAVE_KEY, SEEDS_PATH, SOUND_KEY, populatedStats, seeds, seedsSwift } from "../scripts/storeSeeds";
 
 /** Loads a seed through the app's own save loader, the way the web view will see it. */
 function load(scene: string) {
@@ -85,6 +85,17 @@ describe("App Store screenshot seeds", () => {
     expect(summary.situations.length).toBeGreaterThanOrEqual(8);
     expect(summary.mistakes.length).toBeGreaterThanOrEqual(5);
     expect(summary.evLostPerCoin).not.toBeNull();
+  });
+
+  it("stats: both EV returns are under 100%, in a typical 97–99.5% session", () => {
+    const summary = summarizeStats(populatedStats());
+    expect(summary.playedReturn, "YOUR EV RETURN").toBeGreaterThanOrEqual(0.97);
+    expect(summary.playedReturn, "YOUR EV RETURN").toBeLessThan(1);
+    expect(summary.optimalReturn, "OPTIMAL ON THESE BETS").toBeGreaterThanOrEqual(0.97);
+    expect(summary.optimalReturn, "OPTIMAL ON THESE BETS").toBeLessThanOrEqual(0.995);
+    expect(summary.playedReturn).toBeLessThan(summary.optimalReturn);
+    // The generator itself throws if a return is 100% or above, or outside that band.
+    expect(() => populatedStats()).not.toThrow();
   });
 });
 

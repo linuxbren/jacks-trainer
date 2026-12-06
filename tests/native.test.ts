@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { delayBeforeReveal, LAUNCH_HOLD_MS, scheduleNativeReveal } from "../src/ui/native";
+import { concealCabinetUntilReveal, delayBeforeReveal, LAUNCH_HOLD_MS, scheduleNativeReveal } from "../src/ui/native";
 
 describe("native first-paint reveal", () => {
   it("holds the launch screen for 2.5 seconds from page start", () => {
@@ -89,3 +89,34 @@ describe("native first-paint reveal", () => {
     expect(classes).toEqual(["native-ready"]);
   });
 });
+
+describe("concealCabinetUntilReveal", () => {
+  const element = () => {
+    const attrs: Record<string, string> = {};
+    return {
+      attrs,
+      setAttribute: (name: string, value: string) => {
+        attrs[name] = value;
+      },
+      removeAttribute: (name: string) => {
+        delete attrs[name];
+      },
+    };
+  };
+
+  it("hides the cabinet from assistive tech during the launch hold, then shows it", () => {
+    const cabinet = element();
+    const html = { classList: { contains: (name: string) => name === "native-ready" && ready } };
+    let ready = false;
+    concealCabinetUntilReveal(cabinet, html);
+    expect(cabinet.attrs["aria-hidden"]).toBe("true");
+    ready = true;
+    concealCabinetUntilReveal(cabinet, html);
+    expect(cabinet.attrs["aria-hidden"]).toBeUndefined();
+  });
+
+  it("is a no-op when the cabinet is not in the document yet", () => {
+    expect(() => concealCabinetUntilReveal(null, { classList: { contains: () => false } })).not.toThrow();
+  });
+});
+

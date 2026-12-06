@@ -57,6 +57,21 @@ export function mountLaunchHold(parent: ParentNode): HTMLElement {
   return hold;
 }
 
+
+/**
+ * The launch hold is a full-screen overlay with pointer-events: none, and the cabinet sits
+ * at opacity 0 until native-ready, so a UI test can still see DEAL as "hittable" while the
+ * neon spade is on screen. Hide the cabinet from the accessibility tree until the hold ends.
+ */
+export function concealCabinetUntilReveal(
+  cabinet: { setAttribute: (name: string, value: string) => void; removeAttribute: (name: string) => void } | null,
+  html: { classList: { contains: (name: string) => boolean } },
+): void {
+  if (!cabinet) return;
+  if (html.classList.contains("native-ready")) cabinet.removeAttribute("aria-hidden");
+  else cabinet.setAttribute("aria-hidden", "true");
+}
+
 export function setupNativeApp(): void {
   if (!isNativeApp()) return;
   // CSS hook: no bounce, no callouts or selection, no double-tap zoom (see styles.css `.native`).
@@ -76,6 +91,7 @@ export function setupNativeApp(): void {
     delay: (ms, cb) => {
       window.setTimeout(cb, ms);
     },
+    onReveal: () => concealCabinetUntilReveal(document.querySelector(".cabinet"), document.documentElement),
   });
   // Light status-bar text over the dark cabinet (and the dark launch hold).
   void import("@capacitor/status-bar")

@@ -32,7 +32,7 @@ final class StoreScreenshotTests: XCTestCase {
     func testStoreScreenshots() throws {
         // 1. A fresh bet screen (5 coins, empty record, Pause).
         var app = launch(StoreSeeds.freshBet)
-        _ = control(app, "DEAL")
+        waitForCabinet(app)
         settle()
         capture("01-fresh-bet")
         app.terminate()
@@ -40,6 +40,7 @@ final class StoreScreenshotTests: XCTestCase {
         // 2. A Pause miss: A♥ K♥ Q♥ J♥ 9♥ dealt, all five held (a flush), DRAW pressed. The coach
         //    stops the draw and shows "Your hold" and "Best hold" side by side.
         app = launch(StoreSeeds.pauseMiss)
+        waitForCabinet(app)
         for card in 1...5 { control(app, "Hold card \(card)").tap() }
         control(app, "DRAW").tap()
         let best = labeled(app, containing: "Best hold")
@@ -51,6 +52,7 @@ final class StoreScreenshotTests: XCTestCase {
         // 3. A big win mid count-up: 10♥ J♥ Q♥ K♥ held, A♥ next, 5 coins, so DRAW pays 4,000 for a royal
         //    flush. The WIN meter counts up over about 3.3 s; the shot is taken partway through.
         app = launch(StoreSeeds.bigWin)
+        waitForCabinet(app)
         control(app, "DRAW").tap()
         Thread.sleep(forTimeInterval: 1.4)
         capture("03-big-win-count-up")
@@ -60,6 +62,7 @@ final class StoreScreenshotTests: XCTestCase {
         //    start of the leak table, with no button focused (CLOSE would scroll to the bottom
         //    and leave a focus ring).
         app = launch(StoreSeeds.stats)
+        waitForCabinet(app)
         let statsBtn = control(app, "STATS")
         XCTAssertTrue(statsBtn.isHittable, "STATS is not hittable.\n\(app.debugDescription)")
         statsBtn.tap()
@@ -80,6 +83,7 @@ final class StoreScreenshotTests: XCTestCase {
         // 5. The strategy chart, opened from SEE PAYS (its STRATEGY CHART button sits beside
         //    CLOSE near the top, so it is on screen; the Menu's can sit below the fold).
         app = launch(StoreSeeds.strategyChart)
+        waitForCabinet(app)
         let seePays = control(app, "SEE PAYS")
         XCTAssertTrue(seePays.isHittable, "SEE PAYS is not hittable.\n\(app.debugDescription)")
         seePays.tap()
@@ -121,6 +125,29 @@ final class StoreScreenshotTests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+
+    /// The native launch hold covers the cabinet for 2.5s (opacity 0, with a pointer-events-none
+    /// spade overlay). Wait until DEAL, DRAW, or "Place your bet" is visible and hittable — which,
+    /// with the cabinet aria-hidden until native-ready, is after the hold ends — before driving
+    /// or capturing a scene.
+    private func waitForCabinet(_ app: XCUIApplication) {
+        let names = ["DEAL", "DRAW", "Place your bet"]
+        let start = Date()
+        while Date().timeIntervalSince(start) < 20 {
+            for name in names {
+                let predicate = NSPredicate(format: "identifier == %@ OR label == %@", name, name)
+                let nodes = [
+                    app.webViews.firstMatch.descendants(matching: .any).matching(predicate).firstMatch,
+                    app.descendants(matching: .any).matching(predicate).firstMatch,
+                ]
+                for el in nodes where el.waitForExistence(timeout: 0.4) && el.isHittable {
+                    return
+                }
+            }
+        }
+        XCTFail("Timed out waiting for the cabinet (DEAL, DRAW, or Place your bet).\n\(app.debugDescription)")
     }
 
     /// A hittable control by accessibility identifier or label, regardless of element type.

@@ -10,10 +10,12 @@ import {
   mulberry32,
   parseHand,
   recordDecision,
+  summarizeStats,
   type CardId,
   type Session,
   type TrainerStats,
 } from "../src/engine";
+import { STRATEGY_CHART } from "../src/engine/strategyChart.data";
 
 export const SAVE_KEY = "jacks-trainer.v1";
 export const SOUND_KEY = "jacks-trainer.sound.v1";
@@ -22,47 +24,78 @@ export const SEEDS_PATH = "ios/App/AppUITests/StoreScreenshotSeeds.swift";
 
 const label = (id: string): string => ALL_SHAPES.find((s) => s.id === id)?.label ?? id;
 
-/** A fixed, believable record: 180 hands at 5 coins, about 83% optimal, with a few clear leaks. */
+/**
+ * Mean expected credits of a shape when it is the best hold, at 5 coins, from the measured chart.
+ * A miss's gap is the credits given up on that deal, not the difference of two shapes' mean EVs
+ * (those means come from different deals).
+ */
+function creditsWhenBest(id: string): number {
+  const entry = STRATEGY_CHART.five.entries.find((e) => e.id === id);
+  if (!entry) throw new Error(`store seed: no 5-coin chart row for ${id}`);
+  return entry.meanEv * 5;
+}
+
+/**
+ * A fixed, believable record: 180 hands at 5 coins, with a few clear leaks.
+ * Situation counts follow a typical mix (lots of low/high pairs and one-high, one dealt flush
+ * so the overall return is a normal 9/6 session, not over 100%). Miss counts and gaps are fixed
+ * so YOUR EV RETURN and OPTIMAL ON THESE BETS both land in 97–99.5%.
+ */
 export function populatedStats(): TrainerStats {
-  const rng = mulberry32(20261206);
-  // [optimal hold, miss rate, what the player tends to keep instead]
-  const kinds: [string, number, string][] = [
-    ["low-pair", 0.04, "two-unsuited-high"],
-    ["high-pair", 0.05, "four-flush"],
-    ["four-flush", 0.12, "high-pair"],
-    ["two-suited-high", 0.3, "high-pair"],
-    ["three-royal", 0.38, "four-flush"],
-    ["four-outside-straight", 0.22, "one-high"],
-    ["two-pair", 0.03, "high-pair"],
-    ["one-high", 0.1, "nothing"],
-    ["nothing", 0.12, "one-high"],
+  // faced, missed, what the player kept instead, credits given up on each miss
+  const plan: { id: string; faced: number; missed: number; alt: string; gap: number }[] = [
+    { id: "low-pair", faced: 52, missed: 3, alt: "two-unsuited-high", gap: creditsWhenBest("low-pair") - creditsWhenBest("two-unsuited-high") },
+    { id: "high-pair", faced: 24, missed: 1, alt: "four-flush", gap: 0.85 },
+    { id: "four-flush", faced: 8, missed: 2, alt: "high-pair", gap: 0.9 },
+    { id: "two-suited-high", faced: 9, missed: 3, alt: "one-high", gap: 0.45 },
+    { id: "three-royal", faced: 2, missed: 1, alt: "four-flush", gap: 1.5 },
+    { id: "four-outside-straight", faced: 5, missed: 1, alt: "one-high", gap: 1.2 },
+    { id: "two-pair", faced: 9, missed: 0, alt: "high-pair", gap: 0 },
+    { id: "one-high", faced: 30, missed: 3, alt: "nothing", gap: 0.55 },
+    { id: "nothing", faced: 7, missed: 1, alt: "one-low", gap: 0.25 },
+    { id: "three-kind", faced: 4, missed: 0, alt: "two-pair", gap: 0 },
+    { id: "three-sf", faced: 4, missed: 1, alt: "two-suited-high", gap: 0.5 },
+    { id: "two-unsuited-high", faced: 25, missed: 2, alt: "one-high", gap: 0.25 },
+    { id: "flush", faced: 1, missed: 0, alt: "flush", gap: 0 },
   ];
-  const weights = [30, 22, 13, 14, 8, 10, 8, 14, 11];
-  const total = weights.reduce((a, b) => a + b, 0);
+  if (plan.reduce((n, p) => n + p.faced, 0) !== 180) throw new Error("store seed: plan must be 180 hands");
+
+  const rng = mulberry32(20261206);
+  // A few of the correct final holds were first-try misses (Pause, then Apply best hold).
+  let firstTryCorrections = 4;
   let stats = emptyStats();
-  for (let i = 0; i < 180; i++) {
-    let roll = rng() * total;
-    let k = 0;
-    while (roll >= (weights[k] as number)) roll -= weights[k++] as number;
-    const [optimalId, missRate, playedAlt] = kinds[k] as [string, number, string];
-    const optimal = rng() >= missRate;
-    const gap = optimal ? 0 : 0.35 + rng() * 1.6;
-    const optimalEv = 4.2 + rng() * 2;
-    const initialOptimal = optimal ? rng() > 0.1 : false;
-    const payouts = [0, 0, 0, 0, 5, 5, 10, 25];
-    stats = recordDecision(stats, {
-      wagered: 5,
-      playedEv: optimalEv - gap,
-      optimalEv,
-      optimal,
-      initialOptimal,
-      evLost: gap,
-      playedId: optimal ? optimalId : playedAlt,
-      playedLabel: label(optimal ? optimalId : playedAlt),
-      optimalId,
-      optimalLabel: label(optimalId),
-      payout: payouts[Math.floor(rng() * payouts.length)] as number,
-    });
+  for (const row of plan) {
+    const optimalEv = creditsWhenBest(row.id);
+    for (let i = 0; i < row.faced; i++) {
+      const miss = i < row.missed;
+      const gap = miss ? row.gap : 0;
+      const initialOptimal = miss ? false : firstTryCorrections > 0 && rng() < 0.15 ? (firstTryCorrections--, false) : true;
+      stats = recordDecision(stats, {
+        wagered: 5,
+        playedEv: optimalEv - gap,
+        optimalEv,
+        optimal: !miss,
+        initialOptimal,
+        evLost: gap,
+        playedId: miss ? row.alt : row.id,
+        playedLabel: label(miss ? row.alt : row.id),
+        optimalId: row.id,
+        optimalLabel: label(row.id),
+        payout: 0,
+      });
+    }
+  }
+  const summary = summarizeStats(stats);
+  // Store image: both returns must stay under 100%, in a typical 97–99.5% session.
+  if (summary.playedReturn >= 1 || summary.optimalReturn >= 1) {
+    throw new Error(
+      `store seed returns must be under 100% (played ${(summary.playedReturn * 100).toFixed(2)}%, optimal ${(summary.optimalReturn * 100).toFixed(2)}%)`,
+    );
+  }
+  if (summary.playedReturn < 0.97 || summary.optimalReturn < 0.97 || summary.optimalReturn > 0.995 || summary.playedReturn >= summary.optimalReturn) {
+    throw new Error(
+      `store seed returns should land in 97–99.5% with play below optimal (played ${(summary.playedReturn * 100).toFixed(2)}%, optimal ${(summary.optimalReturn * 100).toFixed(2)}%)`,
+    );
   }
   return stats;
 }
@@ -106,7 +139,7 @@ export function seeds(): Record<string, Record<string, string>> {
     },
     // A populated record on the bet screen; the test taps STATS.
     stats: { [SAVE_KEY]: save(bet(1240), "pause", stats), [SOUND_KEY]: quiet, [RECAP_KEY]: "" },
-    // The bet screen; the test opens MENU > STRATEGY CHART.
+    // The bet screen; the test opens the chart from SEE PAYS.
     strategyChart: { [SAVE_KEY]: save(bet(1000), "pause", emptyStats()), [SOUND_KEY]: quiet, [RECAP_KEY]: "" },
   };
 }

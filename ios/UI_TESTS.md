@@ -39,10 +39,10 @@ Takes the App Store screenshots at **1320 × 2868** (6.9" iPhone). The test fail
 
 | Attachment | State |
 | --- | --- |
-| `01-fresh-bet` | Fresh install on the bet screen: 5 coins, 1,000 credits, empty record, Pause |
+| `01-fresh-bet` | Fresh install on the bet screen: 5 coins, 1,000 credits, empty record, Pause. The test waits for DEAL or "Place your bet" to be hittable so this is not captured during the 2.5s launch hold. |
 | `02-pause-miss-two-columns` | A♥ K♥ Q♥ J♥ 9♥ dealt, all five held (a flush), DRAW pressed in Pause: "Your hold" and "Best hold" side by side (4 to a royal wins) |
 | `03-big-win-count-up` | 10♥ J♥ Q♥ K♥ held, A♥ next, 5 coins: DRAW pays 4,000 for a royal flush; the shot is taken 1.4 s into the WIN count-up (about 3.3 s long) |
-| `04-stats-record` | STATS with a populated record (180 hands, about 83% optimal, several leaks). The shot is the **top** of the dialog (tiles and the start of the leak table), with no button focused. |
+| `04-stats-record` | STATS with a populated record (180 hands, several leaks). YOUR EV RETURN and OPTIMAL ON THESE BETS both land in 97–99.5% (under 100%). The shot is the **top** of the dialog, with no button focused. |
 | `05-strategy-chart` | The strategy chart, opened from SEE PAYS > STRATEGY CHART (the Menu entry can sit below the fold) |
 
 ```bash
@@ -59,6 +59,8 @@ xcodebuild test \
 # export the PNGs (Xcode 26), or save them from the report in Xcode
 xcrun xcresulttool export attachments --path /tmp/hr-shots.xcresult --output-path /tmp/hr-shots
 ```
+
+Every scene waits for a cabinet element (DEAL, DRAW, or "Place your bet") to be visible and hittable before it is driven or captured, so shot 01 is not taken during the 2.5s launch hold. The cabinet is `aria-hidden` until `native-ready`, because the launch overlay uses `pointer-events: none` and would otherwise leave DEAL looking hittable while the spade is still up.
 
 The HOLD keys are exposed by WKWebView as **Switches** (`aria-pressed`), not Buttons. The test looks them up with `descendants(matching: .any)`, so the control type does not matter. DEAL, DRAW, STATS, MENU, STRATEGY CHART, CLOSE, and the "Best hold" / "STRATEGY" text use the same type-agnostic lookup.
 
