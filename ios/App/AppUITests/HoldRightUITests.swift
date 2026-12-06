@@ -59,10 +59,10 @@ final class HoldRightUITests: XCTestCase {
     @discardableResult
     private func waitForButton(_ app: XCUIApplication, named name: String) -> XCUIElement {
         let predicate = NSPredicate(format: "identifier == %@ OR label == %@", name, name)
+        // Type-agnostic: WKWebView has been seen to expose some cabinet controls as Switches.
         let candidates = [
-            app.webViews.firstMatch.buttons.matching(predicate).firstMatch,
-            app.buttons.matching(predicate).firstMatch,
-            app.webViews.firstMatch.staticTexts[name],
+            app.webViews.firstMatch.descendants(matching: .any).matching(predicate).firstMatch,
+            app.descendants(matching: .any).matching(predicate).firstMatch,
         ]
         let timeout: TimeInterval = 15
         let start = Date()

@@ -60,6 +60,8 @@ xcodebuild test \
 xcrun xcresulttool export attachments --path /tmp/hr-shots.xcresult --output-path /tmp/hr-shots
 ```
 
+The HOLD keys are exposed by WKWebView as **Switches** (`aria-pressed`), not Buttons. The test looks them up with `descendants(matching: .any)`, so the control type does not matter. DEAL, DRAW, STATS, MENU, STRATEGY CHART, CLOSE, and the "Best hold" / "STRATEGY" text use the same type-agnostic lookup.
+
 The simulator status bar shows the real clock. For tidy store images set it first: `xcrun simctl status_bar "HR iPhone 17 Pro Max" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3`.
 
 ### How the seeding works, and why it cannot ship

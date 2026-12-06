@@ -32,7 +32,7 @@ final class StoreScreenshotTests: XCTestCase {
     func testStoreScreenshots() throws {
         // 1. A fresh bet screen (5 coins, empty record, Pause).
         var app = launch(StoreSeeds.freshBet)
-        _ = button(app, "DEAL")
+        _ = control(app, "DEAL")
         settle()
         capture("01-fresh-bet")
         app.terminate()
@@ -40,9 +40,9 @@ final class StoreScreenshotTests: XCTestCase {
         // 2. A Pause miss: A♥ K♥ Q♥ J♥ 9♥ dealt, all five held (a flush), DRAW pressed. The coach
         //    stops the draw and shows "Your hold" and "Best hold" side by side.
         app = launch(StoreSeeds.pauseMiss)
-        for card in 1...5 { button(app, "Hold card \(card)").tap() }
-        button(app, "DRAW").tap()
-        let best = app.webViews.firstMatch.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'Best hold'")).firstMatch
+        for card in 1...5 { control(app, "Hold card \(card)").tap() }
+        control(app, "DRAW").tap()
+        let best = labeled(app, containing: "Best hold")
         XCTAssertTrue(best.waitForExistence(timeout: 10), "The Pause warning with the two columns never appeared.\n\(app.debugDescription)")
         settle()
         capture("02-pause-miss-two-columns")
@@ -51,24 +51,24 @@ final class StoreScreenshotTests: XCTestCase {
         // 3. A big win mid count-up: 10♥ J♥ Q♥ K♥ held, A♥ next, 5 coins, so DRAW pays 4,000 for a royal
         //    flush. The WIN meter counts up over about 3.3 s; the shot is taken partway through.
         app = launch(StoreSeeds.bigWin)
-        button(app, "DRAW").tap()
+        control(app, "DRAW").tap()
         Thread.sleep(forTimeInterval: 1.4)
         capture("03-big-win-count-up")
         app.terminate()
 
         // 4. STATS with a populated record (180 hands).
         app = launch(StoreSeeds.stats)
-        button(app, "STATS").tap()
-        _ = button(app, "CLOSE")
+        control(app, "STATS").tap()
+        _ = control(app, "CLOSE")
         settle()
         capture("04-stats-record")
         app.terminate()
 
         // 5. The strategy chart, opened from the Menu.
         app = launch(StoreSeeds.strategyChart)
-        button(app, "MENU").tap()
-        button(app, "STRATEGY CHART").tap()
-        let title = app.webViews.firstMatch.staticTexts["STRATEGY"]
+        control(app, "MENU").tap()
+        control(app, "STRATEGY CHART").tap()
+        let title = labeled(app, exactly: "STRATEGY")
         XCTAssertTrue(title.waitForExistence(timeout: 10), "The strategy chart never opened.\n\(app.debugDescription)")
         settle()
         capture("05-strategy-chart")
@@ -103,13 +103,15 @@ final class StoreScreenshotTests: XCTestCase {
         add(attachment)
     }
 
-    /// A hittable button by accessibility label (the web view exposes the cabinet's buttons).
+    /// A hittable control by accessibility identifier or label, regardless of element type.
+    /// WKWebView exposes the HOLD keys as Switches (`aria-pressed`) and the other cabinet
+    /// controls as Buttons, so this walks every descendant rather than `.buttons` only.
     @discardableResult
-    private func button(_ app: XCUIApplication, _ name: String) -> XCUIElement {
+    private func control(_ app: XCUIApplication, _ name: String) -> XCUIElement {
         let predicate = NSPredicate(format: "identifier == %@ OR label == %@", name, name)
         let candidates = [
-            app.webViews.firstMatch.buttons.matching(predicate).firstMatch,
-            app.buttons.matching(predicate).firstMatch,
+            app.webViews.firstMatch.descendants(matching: .any).matching(predicate).firstMatch,
+            app.descendants(matching: .any).matching(predicate).firstMatch,
         ]
         let start = Date()
         while Date().timeIntervalSince(start) < 20 {
@@ -117,7 +119,18 @@ final class StoreScreenshotTests: XCTestCase {
                 return el
             }
         }
-        XCTFail("Timed out waiting for the \(name) button.\n\(app.debugDescription)")
+        XCTFail("Timed out waiting for \(name).\n\(app.debugDescription)")
         return candidates[0]
+    }
+
+    /// Visible text, also type-agnostic: headings and coach copy may be StaticText or something else.
+    private func labeled(_ app: XCUIApplication, containing text: String? = nil, exactly: String? = nil) -> XCUIElement {
+        let predicate: NSPredicate
+        if let exactly {
+            predicate = NSPredicate(format: "identifier == %@ OR label == %@", exactly, exactly)
+        } else {
+            predicate = NSPredicate(format: "label CONTAINS[c] %@", text ?? "")
+        }
+        return app.webViews.firstMatch.descendants(matching: .any).matching(predicate).firstMatch
     }
 }
