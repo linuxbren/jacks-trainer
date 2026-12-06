@@ -147,25 +147,125 @@ export function cardFaceSVG(rankIdx: number, suitIdx: number): string {
   </svg>`;
 }
 
-/** A card back: classic blue lattice with a white border and a central medallion. */
-export function cardBackSVG(): string {
-  return `<svg class="card-art" viewBox="0 0 250 350" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" preserveAspectRatio="xMidYMid meet">
-    <defs>
-      <pattern id="back-lattice" width="20" height="20" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-        <rect width="20" height="20" fill="#14409a"/>
-        <rect width="10" height="10" fill="#0d2d73"/>
-        <rect x="10" y="10" width="10" height="10" fill="#0d2d73"/>
-        <circle cx="10" cy="10" r="2" fill="#7fa3e8"/>
-      </pattern>
-    </defs>
-    <rect width="250" height="350" rx="16" fill="#fefefc"/>
-    <rect x="14" y="14" width="222" height="322" rx="8" fill="url(#back-lattice)" stroke="#0a2252" stroke-width="2"/>
-    <rect x="26" y="26" width="198" height="298" rx="4" fill="none" stroke="#fefefc" stroke-width="3"/>
-    <ellipse cx="125" cy="175" rx="58" ry="84" fill="#0d2d73" stroke="#fefefc" stroke-width="4"/>
-    <ellipse cx="125" cy="175" rx="46" ry="70" fill="none" stroke="#7fa3e8" stroke-width="2"/>
-    <path d="M125 117 L160 175 L125 233 L90 175Z" fill="#fefefc"/>
-    <path d="M125 133 L148 175 L125 217 L102 175Z" fill="#14409a"/>
-    <circle cx="125" cy="175" r="8" fill="#fefefc"/>
-  </svg>`;
+/** Temporary mockup switch: `?back=1`..`?back=4`. Invalid or missing values fall back to 1. */
+export const CARD_BACK_STYLES = 4;
+
+export function selectedCardBack(search: string): number {
+  const raw = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search).get("back");
+  const n = Number(raw);
+  return n >= 1 && n <= CARD_BACK_STYLES ? Math.floor(n) : 1;
 }
 
+function backRoot(body: string): string {
+  return `<svg class="card-art" viewBox="0 0 250 350" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" preserveAspectRatio="xMidYMid meet">${body}</svg>`;
+}
+
+/** 1 — neon spade on dark brick, matching the app icon. */
+function backNeonSpade(uid: string): string {
+  return backRoot(`
+    <defs>
+      <pattern id="brick-${uid}" width="40" height="24" patternUnits="userSpaceOnUse">
+        <rect width="40" height="24" fill="#060518"/>
+        <rect x="0.5" y="0.5" width="19" height="11" fill="#16131f" stroke="#090814" stroke-width="1"/>
+        <rect x="20.5" y="0.5" width="19" height="11" fill="#100e18" stroke="#090814" stroke-width="1"/>
+        <rect x="-9.5" y="12.5" width="19" height="11" fill="#12101c" stroke="#090814" stroke-width="1"/>
+        <rect x="10.5" y="12.5" width="19" height="11" fill="#1a1730" stroke="#090814" stroke-width="1"/>
+        <rect x="30.5" y="12.5" width="19" height="11" fill="#0e0c16" stroke="#090814" stroke-width="1"/>
+      </pattern>
+    </defs>
+    <rect width="250" height="350" rx="16" fill="#060518"/>
+    <rect x="8" y="8" width="234" height="334" rx="12" fill="url(#brick-${uid})"/>
+    <rect x="8" y="8" width="234" height="334" rx="12" fill="none" stroke="#2a2540" stroke-width="3"/>
+    <rect x="18" y="18" width="214" height="314" rx="8" fill="none" stroke="#c9a227" stroke-width="2" opacity="0.7"/>
+    <path d="M125 72 C136 108 188 128 188 168 C188 190 172 204 152 204 C140 204 132 196 126 184 C126 198 132 210 146 218 L104 218 C118 210 124 198 124 184 C118 196 110 204 98 204 C78 204 62 190 62 168 C62 128 114 108 125 72Z" fill="#ff2ea6" opacity="0.22"/>
+    <path d="M125 80 C136 114 182 132 182 168 C182 188 168 200 152 200 C140 200 132 194 127 184 C127 196 132 206 146 214 L104 214 C118 206 123 196 123 184 C118 194 110 200 98 200 C82 200 68 188 68 168 C68 132 114 114 125 80Z" fill="none" stroke="#5cffef" stroke-width="16" opacity="0.18"/>
+    <clipPath id="spade-left-${uid}"><rect x="0" y="0" width="125" height="350"/></clipPath>
+    <clipPath id="spade-right-${uid}"><rect x="125" y="0" width="125" height="350"/></clipPath>
+    <path clip-path="url(#spade-left-${uid})" d="M125 80 C136 114 182 132 182 168 C182 188 168 200 152 200 C140 200 132 194 127 184 C127 196 132 206 146 214 L104 214 C118 206 123 196 123 184 C118 194 110 200 98 200 C82 200 68 188 68 168 C68 132 114 114 125 80Z" fill="none" stroke="#ff4ec8" stroke-width="8" stroke-linejoin="round"/>
+    <path clip-path="url(#spade-right-${uid})" d="M125 80 C136 114 182 132 182 168 C182 188 168 200 152 200 C140 200 132 194 127 184 C127 196 132 206 146 214 L104 214 C118 206 123 196 123 184 C118 194 110 200 98 200 C82 200 68 188 68 168 C68 132 114 114 125 80Z" fill="none" stroke="#3de8ff" stroke-width="8" stroke-linejoin="round"/>
+    <path d="M125 80 C136 114 182 132 182 168 C182 188 168 200 152 200 C140 200 132 194 127 184 C127 196 132 206 146 214 L104 214 C118 206 123 196 123 184 C118 194 110 200 98 200 C82 200 68 188 68 168 C68 132 114 114 125 80Z" fill="none" stroke="#ffffff" stroke-width="2.2" opacity="0.75"/>
+  `);
+}
+
+/** 2 — classic casino lattice, deep red, white border. */
+function backCasinoLattice(uid: string): string {
+  return backRoot(`
+    <defs>
+      <pattern id="lattice-${uid}" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="18" height="18" fill="#7a1020"/>
+        <rect width="9" height="9" fill="#5a0c18"/>
+        <rect x="9" y="9" width="9" height="9" fill="#5a0c18"/>
+        <circle cx="9" cy="9" r="1.8" fill="#e8c48a"/>
+      </pattern>
+    </defs>
+    <rect width="250" height="350" rx="16" fill="#f7f1e4"/>
+    <rect x="12" y="12" width="226" height="326" rx="8" fill="url(#lattice-${uid})" stroke="#3a0810" stroke-width="3"/>
+    <rect x="24" y="24" width="202" height="302" rx="4" fill="none" stroke="#f7f1e4" stroke-width="3"/>
+    <ellipse cx="125" cy="175" rx="54" ry="78" fill="#3a0810" stroke="#f7f1e4" stroke-width="4"/>
+    <ellipse cx="125" cy="175" rx="42" ry="64" fill="none" stroke="#e8c48a" stroke-width="2"/>
+    <path d="M125 120 L154 175 L125 230 L96 175Z" fill="#f7f1e4"/>
+    <path d="M125 134 L142 175 L125 216 L108 175Z" fill="#7a1020"/>
+    <circle cx="125" cy="175" r="7" fill="#e8c48a"/>
+  `);
+}
+
+/** 3 — cabinet blue with a small HOLD RIGHT mark. */
+function backHoldRight(): string {
+  return backRoot(`
+    <rect width="250" height="350" rx="16" fill="#040c1c"/>
+    <rect x="10" y="10" width="230" height="330" rx="12" fill="#0c2a62"/>
+    <rect x="10" y="10" width="230" height="330" rx="12" fill="none" stroke="#e3b341" stroke-width="3"/>
+    <rect x="22" y="22" width="206" height="306" rx="8" fill="#071833"/>
+    <text x="125" y="168" text-anchor="middle" font-family="Oswald, 'Arial Narrow', Arial, sans-serif" font-weight="700" font-size="34" letter-spacing="5" fill="#ffe566">HOLD</text>
+    <text x="125" y="208" text-anchor="middle" font-family="Oswald, 'Arial Narrow', Arial, sans-serif" font-weight="700" font-size="34" letter-spacing="5" fill="#ffe566">RIGHT</text>
+    <rect x="72" y="224" width="106" height="3" rx="1.5" fill="#e3b341"/>
+    <rect x="72" y="132" width="106" height="3" rx="1.5" fill="#e3b341"/>
+  `);
+}
+
+/** 4 — wildcard: gold sunburst and a four-suit medallion on midnight navy. */
+function backSunburst(): string {
+  return backRoot(`
+    <rect width="250" height="350" rx="16" fill="#070b18"/>
+    <rect x="10" y="10" width="230" height="330" rx="12" fill="#10182c"/>
+    <rect x="10" y="10" width="230" height="330" rx="12" fill="none" stroke="#e3b341" stroke-width="3"/>
+    <rect x="22" y="22" width="206" height="306" rx="8" fill="none" stroke="#8a6a1a" stroke-width="1.5"/>
+    <g transform="translate(0 0)" opacity="0.95">
+    <path d="M144.9 172.9 L234.4 163.5 L234.4 186.5 L144.9 177.1Z" fill="#e3b341" opacity="0.9"/>
+    <path d="M144.2 180.7 L230.5 206.2 L221.7 227.5 L142.6 184.5Z" fill="#8a6a1a" opacity="0.9"/>
+    <path d="M140.5 187.6 L210.5 244.2 L194.2 260.5 L137.6 190.5Z" fill="#e3b341" opacity="0.9"/>
+    <path d="M134.5 192.6 L177.5 271.7 L156.2 280.5 L130.7 194.2Z" fill="#8a6a1a" opacity="0.9"/>
+    <path d="M127.1 194.9 L136.5 284.4 L113.5 284.4 L122.9 194.9Z" fill="#e3b341" opacity="0.9"/>
+    <path d="M119.3 194.2 L93.8 280.5 L72.5 271.7 L115.5 192.6Z" fill="#8a6a1a" opacity="0.9"/>
+    <path d="M112.4 190.5 L55.8 260.5 L39.5 244.2 L109.5 187.6Z" fill="#e3b341" opacity="0.9"/>
+    <path d="M107.4 184.5 L28.3 227.5 L19.5 206.2 L105.8 180.7Z" fill="#8a6a1a" opacity="0.9"/>
+    <path d="M105.1 177.1 L15.6 186.5 L15.6 163.5 L105.1 172.9Z" fill="#e3b341" opacity="0.9"/>
+    <path d="M105.8 169.3 L19.5 143.8 L28.3 122.5 L107.4 165.5Z" fill="#8a6a1a" opacity="0.9"/>
+    <path d="M109.5 162.4 L39.5 105.8 L55.8 89.5 L112.4 159.5Z" fill="#e3b341" opacity="0.9"/>
+    <path d="M115.5 157.4 L72.5 78.3 L93.8 69.5 L119.3 155.8Z" fill="#8a6a1a" opacity="0.9"/>
+    <path d="M122.9 155.1 L113.5 65.6 L136.5 65.6 L127.1 155.1Z" fill="#e3b341" opacity="0.9"/>
+    <path d="M130.7 155.8 L156.2 69.5 L177.5 78.3 L134.5 157.4Z" fill="#8a6a1a" opacity="0.9"/>
+    <path d="M137.6 159.5 L194.2 89.5 L210.5 105.8 L140.5 162.4Z" fill="#e3b341" opacity="0.9"/>
+    <path d="M142.6 165.5 L221.7 122.5 L230.5 143.8 L144.2 169.3Z" fill="#8a6a1a" opacity="0.9"/>
+    </g>
+    <circle cx="125" cy="175" r="50" fill="#071833" stroke="#ffe566" stroke-width="3"/>
+    <circle cx="125" cy="175" r="42" fill="none" stroke="#e3b341" stroke-width="1.5"/>
+    <!-- one large gold spade, readable at phone size (~68px card width) -->
+    <path d="M125 132 C132 152 164 162 164 184 C164 198 152 206 138 206 C132 206 128 202 125 196 C125 202 132 210 144 216 L106 216 C118 210 125 202 125 196 C122 202 118 206 112 206 C98 206 86 198 86 184 C86 162 118 152 125 132Z" fill="#ffe566"/>
+  `);
+}
+
+/** A card back in one of the four mockup styles. `uid` keeps pattern ids unique when five backs share the page. */
+export function cardBackSVG(style = 1, uid = 0): string {
+  const id = String(uid);
+  switch (style) {
+    case 2:
+      return backCasinoLattice(id);
+    case 3:
+      return backHoldRight();
+    case 4:
+      return backSunburst();
+    default:
+      return backNeonSpade(id);
+  }
+}
