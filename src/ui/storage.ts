@@ -1,4 +1,13 @@
-import { createSession, emptyStats, normalizeStats, type Session, type TrainerStats } from "../engine";
+import {
+  createSession,
+  emptyPracticeTally,
+  emptyStats,
+  normalizePracticeTally,
+  normalizeStats,
+  type PracticeTally,
+  type Session,
+  type TrainerStats,
+} from "../engine";
 import { normalizeRecap, type Recap } from "./recap";
 import { normalizeSoundPref, type SoundPref } from "./soundPlan";
 
@@ -6,10 +15,28 @@ export type TrainerMode = "off" | "pause";
 
 const KEY = "jacks-trainer.v1";
 
+/** "Practice my misses": the Menu switch, the separate tally, and whether the open hand is a practice hand. */
+export interface PracticeSave {
+  on: boolean;
+  /** The hand on the table was dealt from a most-missed situation, so it is scored into `tally` only. */
+  hand: boolean;
+  tally: PracticeTally;
+}
+
+export function freshPractice(): PracticeSave {
+  return { on: false, hand: false, tally: emptyPracticeTally() };
+}
+
+export function normalizePractice(value: unknown): PracticeSave {
+  const p = (value ?? {}) as Partial<PracticeSave>;
+  return { on: p.on === true, hand: p.hand === true, tally: normalizePracticeTally(p.tally) };
+}
+
 export interface SaveData {
   session: Session;
   mode: TrainerMode;
   stats: TrainerStats;
+  practice: PracticeSave;
 }
 
 export function loadSave(): SaveData | null {
@@ -20,7 +47,10 @@ export function loadSave(): SaveData | null {
     const stats = normalizeStats(data.stats);
     const mode = normalizeMode(data.mode);
     if (!data || !isSession(data.session) || !mode || !stats) return null;
-    return { session: data.session, mode, stats };
+    const practice = normalizePractice(data.practice);
+    // A practice hand only exists while a hand is open.
+    if (data.session.phase !== "hold") practice.hand = false;
+    return { session: data.session, mode, stats, practice };
   } catch {
     return null;
   }
@@ -35,7 +65,7 @@ export function writeSave(data: SaveData): void {
 }
 
 export function freshSave(): SaveData {
-  return { session: createSession(), mode: "pause", stats: emptyStats() };
+  return { session: createSession(), mode: "pause", stats: emptyStats(), practice: freshPractice() };
 }
 
 /** The TRAINER pill flips straight between the two modes. */

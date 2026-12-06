@@ -871,3 +871,29 @@ dialog .row-end { display: flex; justify-content: flex-end; gap: 8px; margin-top
   .cab-btn.hold { height: 44px; }
   .hold-row { margin-bottom: 8px; }
 }
+
+/* Practice my misses */
+.practice-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 6px 6px;
+  font-size: 12px;
+  line-height: 1.2;
+  color: #e6dcc4;
+  flex-shrink: 0;
+}
+.practice-badge[hidden] { display: none; }
+.practice-badge strong {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid #7fd6ff;
+  border-radius: 999px;
+  color: #7fd6ff;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+}
+.practice-badge.hit strong { background: #7fd6ff; color: #06203a; }
+.practice-badge span { font-family: Georgia, serif; min-width: 0; }
+.practice-note { margin: -6px 0 12px; padding: 8px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.04); }
+.practice-note.denied { background: rgba(255, 107, 87, 0.14); border: 1px solid #ff6b57; color: #ffd0c8; }

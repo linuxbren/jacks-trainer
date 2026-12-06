@@ -7,7 +7,9 @@ import {
   analyzeHand,
   betMax,
   betOne,
+  PRACTICE_MIN_MISSES,
   deal,
+  dealForPractice,
   draw,
   formatCards,
   formatEv,
@@ -18,10 +20,12 @@ import {
   captureInitialPick,
   emptyInitialPick,
   markTrainerChose,
-  recordDecision,
+  practiceReady,
   resolveInitialOptimal,
   reviewDecision,
+  settleHand,
   setCredits,
+  totalMisses,
   setHolds,
   formatEvLost,
   summarizeStats,
@@ -32,6 +36,7 @@ import {
   type Analysis,
   type CardId,
   type DecisionReview,
+  type PracticeDeal,
   type Session,
   type TrainerStats,
 } from "../engine";
@@ -62,6 +67,10 @@ export function mount(root: HTMLElement): void {
   let session: Session = saved.session;
   let mode: TrainerMode = saved.mode;
   let stats: TrainerStats = saved.stats;
+  // "Practice my misses": the switch, the separate tally, and whether the open hand is a practice hand.
+  let practice = saved.practice;
+  // Set when the switch was tapped without enough recorded misses, so the Menu can say why.
+  let practiceDenied = false;
   let recap: Recap = loadRecap();
   // Last markup written into the trainer panel, and last text sent to the screen-reader live region.
   let coachHtml = "";
@@ -177,7 +186,11 @@ export function mount(root: HTMLElement): void {
       return;
     }
     confirmReset = false;
-    stats = freshSave().stats;
+    const fresh = freshSave();
+    stats = fresh.stats;
+    // The record is gone, so there are no misses to practice; the tally goes with it.
+    practice = { on: false, hand: practice.hand, tally: fresh.practice.tally };
+    practiceDenied = false;
     recap = emptyRecap();
     persist();
     renderStats();
@@ -191,6 +204,10 @@ export function mount(root: HTMLElement): void {
   });
   settings.addEventListener("change", (event) => {
     const target = event.target;
+    if (target instanceof HTMLInputElement && target.id === "practice-on") {
+      setPractice(target.checked);
+      return;
+    }
     if (!(target instanceof HTMLInputElement) || target.name !== "mode") return;
     if (target.value === "off" || target.value === "pause") setMode(target.value, false);
   });
@@ -342,6 +359,28 @@ export function mount(root: HTMLElement): void {
     render();
   }
 
+  /** The Menu switch. Turning it on needs a few recorded misses; without them it says so and stays off. */
+  function setPractice(on: boolean): void {
+    if (on && !practiceReady(stats)) {
+      practiceDenied = true;
+      sound.click();
+      render();
+      return;
+    }
+    practiceDenied = false;
+    if (on !== practice.on) {
+      practice = { ...practice, on };
+      persist();
+    }
+    status = on ? "Practice on: about half your deals come from your misses" : "Practice off";
+    render();
+  }
+
+  /** Practice timings, kept for the console: `window.__practiceLast`. */
+  function noteDeal(pd: PracticeDeal | null): void {
+    if (pd) (window as unknown as { __practiceLast?: unknown }).__practiceLast = { outcome: pd.outcome, target: pd.target?.id ?? null, tries: pd.tries, analyses: pd.analyses, ms: pd.ms };
+  }
+
   function applyBest(): void {
     if (!analysis || session.phase !== "hold") return;
     initialPick = markTrainerChose(initialPick);
@@ -353,7 +392,10 @@ export function mount(root: HTMLElement): void {
   }
 
   function doDeal(): void {
-    const result = deal(session);
+    // With Practice on, about half the deals start from a most-missed situation (see engine/practice.ts).
+    const pd = practice.on ? dealForPractice(stats, session.bet) : null;
+    noteDeal(pd);
+    const result = deal(session, undefined, pd?.practice ? pd.deck : undefined);
     if (!result.ok) {
       status = session.credits < 1 ? "Add credits to keep playing" : "Not enough credits for that bet";
       render();
@@ -361,6 +403,7 @@ export function mount(root: HTMLElement): void {
     }
     clearPayout({ cut: false, render: false });
     session = result.session;
+    practice = { ...practice, hand: pd?.practice === true };
     analysis = null;
     paused = false;
     warnedMask = null;
@@ -386,7 +429,8 @@ export function mount(root: HTMLElement): void {
       return;
     }
     const firstTry = resolveInitialOptimal(initialPick, decision.optimal);
-    stats = recordDecision(stats, {
+    // A practice hand is scored into the practice tally only; ordinary hands into the main record.
+    const settled = settleHand(stats, practice.tally, practice.hand, {
       wagered,
       playedEv: decision.player.expectedCredits,
       optimalEv: decision.best.expectedCredits,
@@ -399,14 +443,19 @@ export function mount(root: HTMLElement): void {
       optimalLabel: decision.best.shape.label,
       payout: result.payout,
     });
-    recap = recordRecap(recap, {
-      optimal: decision.optimal,
-      firstTry,
-      evGap: decision.optimal ? 0 : decision.evGap,
-      playedLabel: decision.player.shape.label,
-      optimalLabel: decision.best.shape.label,
-      win: result.payout > 0 && isPaying(result.category) ? `${HAND_NAME[result.category]} pays ${result.payout}` : null,
-    });
+    stats = settled.stats;
+    // The recap's streak and best run follow the main record, so practice hands stay out of it too.
+    if (!practice.hand) {
+      recap = recordRecap(recap, {
+        optimal: decision.optimal,
+        firstTry,
+        evGap: decision.optimal ? 0 : decision.evGap,
+        playedLabel: decision.player.shape.label,
+        optimalLabel: decision.best.shape.label,
+        win: result.payout > 0 && isPaying(result.category) ? `${HAND_NAME[result.category]} pays ${result.payout}` : null,
+      });
+    }
+    practice = { ...practice, hand: false, tally: settled.tally };
     session = result.session;
     analysis = null;
     paused = false;
@@ -453,7 +502,7 @@ export function mount(root: HTMLElement): void {
   }
 
   function persist(): void {
-    writeSave({ session, mode, stats });
+    writeSave({ session, mode, stats, practice });
     writeRecap(recap);
   }
 
@@ -512,8 +561,29 @@ export function mount(root: HTMLElement): void {
     pill.setAttribute("aria-label", `Trainer ${modeName(mode)}. Tap to switch.`);
     const modeInput = settings.querySelector<HTMLInputElement>(`input[value="${mode}"]`);
     if (modeInput) modeInput.checked = true;
+    renderPractice();
     renderCards();
     renderCoach();
+  }
+
+  function renderPractice(): void {
+    const badge = must("#practice-badge");
+    badge.hidden = !practice.on;
+    badge.classList.toggle("hit", practice.on && practice.hand && session.phase === "hold");
+    must("#practice-badge-text").textContent =
+      practice.hand && session.phase === "hold"
+        ? "This hand is from your misses. It is scored separately."
+        : "Half your deals come from your misses.";
+    const toggle = must("#practice-on") as HTMLInputElement;
+    toggle.checked = practice.on;
+    const ready = practiceReady(stats);
+    const note = must("#practice-note");
+    note.hidden = ready && !practiceDenied;
+    note.classList.toggle("denied", practiceDenied && !ready);
+    if (!ready) {
+      const have = totalMisses(stats);
+      note.textContent = `Practice needs at least ${PRACTICE_MIN_MISSES} recorded misses to work from. You have ${have}. Play some hands with the trainer on, and the situations you miss most will come back here. Nothing changes until then.`;
+    }
   }
 
   function setMeters(): void {
@@ -836,8 +906,19 @@ export function mount(root: HTMLElement): void {
         }
       `;
     }
+    body.insertAdjacentHTML("beforeend", practiceStatsHtml());
     const reset = must("#reset-stats");
     reset.textContent = confirmReset ? "CLICK AGAIN TO CONFIRM" : "RESET STATS";
+  }
+
+  function practiceStatsHtml(): string {
+    const t = practice.tally;
+    if (t.hands === 0) return "";
+    const pctOf = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(1)}%` : "—");
+    return `
+      <h3>Practice hands</h3>
+      <p class="fine">${formatInt(t.hands)} hand${t.hands === 1 ? "" : "s"} dealt from your most-missed situations: ${pctOf(t.optimalHands, t.hands)} optimal, ${pctOf(t.initialOptimalHands, t.initialHands)} on the first try, ${formatEvLost(t.evLostPerCoin, t.evLostPerCoin)} given up. These are kept apart, so none of the figures above include them.</p>
+    `;
   }
 
   function must(selector: string): HTMLElement {
@@ -861,6 +942,9 @@ function template(): string {
           <button type="button" id="menu" class="menu-btn">MENU</button>
         </div>
       </header>
+      <div id="practice-badge" class="practice-badge" hidden>
+        <strong>PRACTICE</strong><span id="practice-badge-text"></span>
+      </div>
       <div class="machine">
         <div class="glass">
           <div id="paytable" class="paytable" role="table" aria-label="Pay table"></div>
@@ -910,6 +994,11 @@ function template(): string {
         <label><input type="radio" name="mode" value="off" /> <span><strong>Off</strong><small>Just play. After a miss, the best hold is shown.</small></span></label>
         <label><input type="radio" name="mode" value="pause" /> <span><strong>Pause</strong><small>DRAW stops when the hold is short of the best expected value. The best hold is marked on the cards. Fix it, or draw anyway.</small></span></label>
       </div>
+      <h3>PRACTICE</h3>
+      <div class="choice">
+        <label><input type="checkbox" id="practice-on" /> <span><strong>Practice my misses</strong><small>About half your deals come from the situations you miss most. The rest stay random. Practice hands are scored on their own, so your % optimal, return and the leak table stay honest.</small></span></label>
+      </div>
+      <p id="practice-note" class="fine practice-note" hidden></p>
       <h3>SOUND</h3>
       <div class="sound-row">
         <label><input type="checkbox" id="sound-on" /> <span>Sound effects</span></label>
