@@ -41,8 +41,8 @@ Takes the App Store screenshots at **1320 × 2868** (6.9" iPhone). The test fail
 | --- | --- |
 | `01-fresh-bet` | Fresh install on the bet screen: 5 coins, 1,000 credits, empty record, Pause. The test waits for DEAL or "Place your bet" to be hittable so this is not captured during the 2.5s launch hold. |
 | `02-pause-miss-two-columns` | A♥ K♥ Q♥ J♥ 9♥ dealt, all five held (a flush), DRAW pressed in Pause: "Your hold" and "Best hold" side by side (4 to a royal wins) |
-| `03-big-win-count-up` | 10♥ J♥ Q♥ K♥ held, A♥ next, 5 coins: DRAW pays 4,000 for a royal flush; the shot is taken 1.4 s into the WIN count-up (about 3.3 s long) |
-| `04-stats-record` | STATS with a populated record (180 hands, several leaks). YOUR EV RETURN and OPTIMAL ON THESE BETS both land in 97–99.5% (under 100%). The shot is the **top** of the dialog, with no button focused. |
+| `03-big-win-count-up` | 10♥ J♥ Q♥ K♥ held, A♥ next, 5 coins: DRAW pays 4,000 for a royal flush. The shot is taken **after the count-up ends**, so WIN shows 4,000 and CREDIT 4,995. |
+| `04-stats-record` | STATS with a populated record (180 hands, several leaks). YOUR RETURN (EXPECTED) and PERFECT PLAY, SAME CARDS both land in 97–99.5% (under 100%). Actual payout is 870 credits (96.67% of 900 wagered). The shot is the **top** of the dialog, with no button focused, and "Where you lose value" is shown whole or left below the fold (never sliced). |
 | `05-strategy-chart` | The strategy chart, opened from SEE PAYS > STRATEGY CHART (the Menu entry can sit below the fold) |
 
 ```bash

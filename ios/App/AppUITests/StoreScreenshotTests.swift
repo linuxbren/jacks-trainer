@@ -49,12 +49,15 @@ final class StoreScreenshotTests: XCTestCase {
         capture("02-pause-miss-two-columns")
         app.terminate()
 
-        // 3. A big win mid count-up: 10♥ J♥ Q♥ K♥ held, A♥ next, 5 coins, so DRAW pays 4,000 for a royal
-        //    flush. The WIN meter counts up over about 3.3 s; the shot is taken partway through.
+        // 3. A royal at 5 coins: 10♥ J♥ Q♥ K♥ held, A♥ next, DRAW pays 4,000. Wait until the
+        //    count-up has finished so WIN shows 4,000 and CREDIT matches (4,995: the seed
+        //    started at 1,000, less the 5-coin bet, plus the 4,000 win).
         app = launch(StoreSeeds.bigWin)
         waitForCabinet(app)
         control(app, "DRAW").tap()
-        Thread.sleep(forTimeInterval: 1.4)
+        waitForLabel(app, "4,000")
+        waitForLabel(app, "4,995")
+        settle()
         capture("03-big-win-count-up")
         app.terminate()
 
@@ -76,6 +79,9 @@ final class StoreScreenshotTests: XCTestCase {
         XCTAssertTrue(optimal.waitForExistence(timeout: 5) && optimal.isHittable, "STATS tiles were not on screen.\n\(app.debugDescription)")
         // Tap the heading so no button (RESET STATS / CLOSE) keeps a focus ring.
         if record.isHittable { record.tap() }
+        // Don't leave "Where you lose value" sliced at the bottom of the dialog: show the
+        // heading whole, or leave it below the fold so the shot ends cleanly above it.
+        showHeadingWholeOrHideIt(app, heading: "Where you lose value", footer: "RESET STATS")
         settle()
         capture("04-stats-record")
         app.terminate()
@@ -127,6 +133,29 @@ final class StoreScreenshotTests: XCTestCase {
         add(attachment)
     }
 
+
+
+    /// Wait until this exact accessibility label is on screen (meter values use grouped digits).
+    private func waitForLabel(_ app: XCUIApplication, _ text: String) {
+        let el = labeled(app, exactly: text)
+        XCTAssertTrue(el.waitForExistence(timeout: 15), "Timed out waiting for \"\(text)\".\n\(app.debugDescription)")
+    }
+
+    /// If `heading` is clipped by the dialog footer, swipe until it is fully above `footer`,
+    /// or until it has left the screen (the shot then ends cleanly above it).
+    private func showHeadingWholeOrHideIt(_ app: XCUIApplication, heading: String, footer: String) {
+        let head = labeled(app, exactly: heading)
+        let foot = labeled(app, exactly: footer)
+        guard head.exists else { return }
+        for _ in 0..<8 {
+            if !head.exists { return }
+            let bottom = foot.exists ? foot.frame.minY : app.frame.maxY
+            let f = head.frame
+            if f.height > 1 && f.maxY <= bottom + 0.5 { return }
+            if f.maxY > bottom { app.swipeUp() }
+            else { return }
+        }
+    }
 
     /// The native launch hold covers the cabinet for 2.5s (opacity 0, with a pointer-events-none
     /// spade overlay). Wait until DEAL, DRAW, or "Place your bet" is visible and hittable — which,

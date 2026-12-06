@@ -89,13 +89,22 @@ describe("App Store screenshot seeds", () => {
 
   it("stats: both EV returns are under 100%, in a typical 97–99.5% session", () => {
     const summary = summarizeStats(populatedStats());
-    expect(summary.playedReturn, "YOUR EV RETURN").toBeGreaterThanOrEqual(0.97);
-    expect(summary.playedReturn, "YOUR EV RETURN").toBeLessThan(1);
-    expect(summary.optimalReturn, "OPTIMAL ON THESE BETS").toBeGreaterThanOrEqual(0.97);
-    expect(summary.optimalReturn, "OPTIMAL ON THESE BETS").toBeLessThanOrEqual(0.995);
+    expect(summary.playedReturn, "YOUR RETURN (EXPECTED)").toBeGreaterThanOrEqual(0.97);
+    expect(summary.playedReturn, "YOUR RETURN (EXPECTED)").toBeLessThan(1);
+    expect(summary.optimalReturn, "PERFECT PLAY, SAME CARDS").toBeGreaterThanOrEqual(0.97);
+    expect(summary.optimalReturn, "PERFECT PLAY, SAME CARDS").toBeLessThanOrEqual(0.995);
     expect(summary.playedReturn).toBeLessThan(summary.optimalReturn);
     // The generator itself throws if a return is 100% or above, or outside that band.
     expect(() => populatedStats()).not.toThrow();
+  });
+
+  it("stats: actual payout is about 96–100% of wagered, and stays under 100%", () => {
+    const stats = populatedStats();
+    const summary = summarizeStats(stats);
+    expect(summary.wagered).toBe(900);
+    expect(stats.actualPayout / summary.wagered).toBeGreaterThanOrEqual(0.96);
+    expect(stats.actualPayout / summary.wagered).toBeLessThan(1);
+    expect(stats.actualPayout).toBe(870);
   });
 });
 

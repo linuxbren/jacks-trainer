@@ -97,7 +97,14 @@ export function populatedStats(): TrainerStats {
       `store seed returns should land in 97–99.5% with play below optimal (played ${(summary.playedReturn * 100).toFixed(2)}%, optimal ${(summary.optimalReturn * 100).toFixed(2)}%)`,
     );
   }
-  return stats;
+  // The hands themselves pay 0 in this constructed record; set a session payout around 96–100% of
+  // the 900 credits wagered, kept under 100%, so the fine print is not "Actual payout: 0".
+  const actualPayout = 870; // 96.67% of 900
+  const actualReturn = actualPayout / summary.wagered;
+  if (actualReturn < 0.96 || actualReturn >= 1) {
+    throw new Error(`store seed actual payout must be 96–100% of wagered and under 100% (${actualPayout} / ${summary.wagered})`);
+  }
+  return { ...stats, actualPayout };
 }
 
 type Mode = "pause" | "off";
