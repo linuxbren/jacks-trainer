@@ -772,14 +772,15 @@ export function mount(root: HTMLElement): void {
       const t = recapText(recap.last);
       last = `<p class="recap ${t.kind}"><span class="mark" aria-hidden="true">${t.mark}</span><span class="recap-text"><strong>Last hand: ${esc(t.title)}</strong><span>${esc(t.detail)}</span></span></p>`;
     }
-    const chip = (value: string, label: string): string => `<li><b>${value}</b><span>${label}</span></li>`;
+    const chip = (value: string, label: string, kind = ""): string =>
+      `<li${kind ? ` class="${kind}"` : ""}><b>${value}</b><span>${label}</span></li>`;
     const chips = summary.hands
       ? [
           chip(formatInt(recap.streak), "STREAK"),
           chip(formatInt(recap.best), "BEST"),
           chip(pct(summary.optimalPct, 0), "OPTIMAL"),
           chip(summary.initialHands ? pct(summary.initialOptimalPct, 0) : "—", "FIRST TRY"),
-          chip(formatEvLost(summary.evLostPerCoin, summary.evLost), "EV LOST"),
+          chip(formatEvLost(summary.evLostPerCoin, summary.evLost), "EV LOST", "ev"),
         ].join("")
       : "";
     return `

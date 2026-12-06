@@ -623,7 +623,9 @@ button, input { font-family: inherit; }
   margin: 8px 0 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(62px, 1fr));
+  /* Six tracks: three chips on the first row, FIRST TRY and EV LOST sharing the second.
+     A five-across row is too narrow at 360–390 for "12.426 / coin" to stay on one line. */
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 6px;
 }
 
@@ -631,17 +633,23 @@ button, input { font-family: inherit; }
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 5px 2px 4px;
+  grid-column: span 2;
+  padding: 5px 4px 4px;
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.05);
+  min-width: 0;
 }
+
+.chips li:nth-child(4),
+.chips li.ev { grid-column: span 3; }
 
 .chips b {
   font-family: var(--font-digital);
   font-weight: 400;
-  font-size: 18px;
+  font-size: 16px;
   line-height: 1.1;
   color: var(--gold);
+  white-space: nowrap;
 }
 
 .chips span { font-size: 10px; letter-spacing: 0.1em; color: #8b95b8; }
