@@ -10,6 +10,8 @@ import {
   payoutLock,
   payoutPlan,
   PAYOUT_FAILSAFE_MS,
+  PAYOUT_SKIP_GUARD_MS,
+  canSkipPayout,
   canPlayOrQueue,
   resumeFlightAfter,
   shouldRecreate,
@@ -173,3 +175,15 @@ describe("overlapping resume() calls", () => {
     expect(resumeFlightAfter(afterFirst.inflight, "rejected")).toEqual({ inflight: 0, action: "drop" });
   });
 });
+
+describe("payout skip guard", () => {
+  it("blocks a skip for the first 350ms and allows it after", () => {
+    expect(PAYOUT_SKIP_GUARD_MS).toBe(350);
+    expect(canSkipPayout(0)).toBe(false);
+    expect(canSkipPayout(349)).toBe(false);
+    expect(canSkipPayout(350)).toBe(true);
+    expect(canSkipPayout(12_000)).toBe(true);
+    expect(canSkipPayout(Number.NaN)).toBe(false);
+  });
+});
+

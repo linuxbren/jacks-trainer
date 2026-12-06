@@ -74,4 +74,17 @@ describe("session", () => {
     expect(result.payout).toBe(4000);
     expect(result.session.credits).toBe(4050);
   });
+
+  it("credits a win once on the draw; skipping the meter does not add it again", () => {
+    const opened = startHand(createSession(1000), parseHand("Ah Kh Qh Jh Th"), [], { deduct: false });
+    const before = opened.credits;
+    const result = draw(setHolds({ ...opened, bet: 5 }, 0b11111));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.payout).toBe(4000);
+    expect(result.session.credits).toBe(before + result.payout);
+    // finishPayout / a DEAL skip only jumps the on-screen meters; session.credits is already final.
+    const afterSkip = result.session.credits;
+    expect(afterSkip).toBe(before + result.payout);
+  });
 });

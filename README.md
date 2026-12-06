@@ -23,7 +23,7 @@ npm run preview
 
 ## Play
 
-Bet 1 to 5 credits. DEAL, hold with the cards or the keys 1–5, then DRAW. Space or Enter is the deal button. B bets one credit, M bets the maximum.
+Bet 1 to 5 credits. DEAL, hold with the cards or the keys 1–5, then DRAW. Space or Enter is the deal button. B bets one credit, M bets the maximum. During a win count-up, DEAL/DRAW (or Space/Enter) finishes the payout and deals the next hand, after a brief moment so a double-tap does not skip the win unseen. BET ONE and BET MAX finish the payout, then change the bet. HOLD is ignored until the payout ends.
 
 MENU adds credits, resets the bankroll to 1,000, and switches the trainer:
 

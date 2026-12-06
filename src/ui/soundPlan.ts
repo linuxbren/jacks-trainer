@@ -48,6 +48,14 @@ export function meterAfter(win: number, plan: PayoutPlan, n: number): number {
 /** If a payout lock has not cleared by this time, jump the meters and unlock the buttons. */
 export const PAYOUT_FAILSAFE_MS = 12_000;
 
+/** Ignore a payout skip for this long after the count-up starts, so a double-tap on DRAW cannot skip the win unseen. */
+export const PAYOUT_SKIP_GUARD_MS = 350;
+
+/** True once a win count-up has been on screen long enough that DEAL/DRAW or a bet may finish it. */
+export function canSkipPayout(elapsedMs: number, guardMs: number = PAYOUT_SKIP_GUARD_MS): boolean {
+  return Number.isFinite(elapsedMs) && elapsedMs >= guardMs;
+}
+
 export interface PayoutLock {
   /** Time from the start of startPayout until the last meter tick. */
   countMs: number;

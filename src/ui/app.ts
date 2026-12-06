@@ -35,7 +35,7 @@ import {
 } from "../engine";
 import { cardBackSVG, cardFaceSVG, ensureCardSprite } from "./cardArt";
 import { Sound } from "./sound";
-import { meterAfter, payoutLock, payoutPlan, PAYOUT_FAILSAFE_MS, shouldUnlockOnPageshow, shouldUnlockOnVisible } from "./soundPlan";
+import { canSkipPayout, meterAfter, payoutLock, payoutPlan, PAYOUT_FAILSAFE_MS, shouldUnlockOnPageshow, shouldUnlockOnVisible } from "./soundPlan";
 import { emptyRecap, recapText, recordRecap, type Recap } from "./recap";
 import {
   freshSave,
@@ -77,6 +77,7 @@ export function mount(root: HTMLElement): void {
   let payoutFailsafeTimer: number | null = null;
   /** performance.now() when the cabinet lock ends; 0 if unlocked. */
   let payoutUntil = 0;
+  let payoutStartedAt = 0;
   let status =
     session.phase === "hold"
       ? "Hold cards with 1–5, then DRAW"
@@ -97,24 +98,8 @@ export function mount(root: HTMLElement): void {
   buildPaytable(paytable);
 
   const onClick = (id: string, fn: () => void) => must(id).addEventListener("click", fn);
-  onClick("#bet-one", () => {
-    if (isPayingOut() || session.phase !== "bet") return;
-    const prev = session.bet;
-    session = betOne(session);
-    betSound(prev, session.bet);
-    persist();
-    status = `Bet ${session.bet}`;
-    render();
-  });
-  onClick("#bet-max", () => {
-    if (isPayingOut() || session.phase !== "bet") return;
-    const prev = session.bet;
-    session = betMax(session);
-    betSound(prev, session.bet);
-    persist();
-    status = `Bet ${session.bet}`;
-    render();
-  });
+  onClick("#bet-one", () => changeBet(() => betOne(session)));
+  onClick("#bet-max", () => changeBet(() => betMax(session)));
   onClick("#deal", () => onPrimary(false));
   onClick("#see-pays", () => {
     sound.click();
@@ -202,7 +187,6 @@ export function mount(root: HTMLElement): void {
       onCard(Number(event.key) - 1);
     } else if (event.key === " " || event.key === "Enter") {
       event.preventDefault();
-      if (isPayingOut()) return;
       onPrimary(false);
     } else if (event.key === "s" || event.key === "S") {
       soundOn.checked = !soundOn.checked;
@@ -212,25 +196,9 @@ export function mount(root: HTMLElement): void {
       sound.click();
       render();
     } else if (event.key === "b" || event.key === "B") {
-      if (isPayingOut()) return;
-      if (session.phase === "bet") {
-        const prev = session.bet;
-        session = betOne(session);
-        betSound(prev, session.bet);
-        persist();
-        status = `Bet ${session.bet}`;
-        render();
-      }
+      changeBet(() => betOne(session));
     } else if (event.key === "m" || event.key === "M") {
-      if (isPayingOut()) return;
-      if (session.phase === "bet") {
-        const prev = session.bet;
-        session = betMax(session);
-        betSound(prev, session.bet);
-        persist();
-        status = `Bet ${session.bet}`;
-        render();
-      }
+      changeBet(() => betMax(session));
     }
   });
 
@@ -287,8 +255,30 @@ export function mount(root: HTMLElement): void {
     render();
   }
 
+  function skipPayout(): boolean {
+    if (!isPayingOut()) return false;
+    if (!canSkipPayout(performance.now() - payoutStartedAt)) return false;
+    finishPayout(true);
+    return true;
+  }
+
+  function changeBet(apply: () => Session): void {
+    if (isPayingOut() && !skipPayout()) return;
+    if (session.phase !== "bet") return;
+    const prev = session.bet;
+    session = apply();
+    betSound(prev, session.bet);
+    persist();
+    status = `Bet ${session.bet}`;
+    render();
+  }
+
   function onPrimary(force: boolean): void {
-    if (isPayingOut()) return;
+    if (isPayingOut()) {
+      if (!skipPayout()) return;
+      doDeal();
+      return;
+    }
     if (session.phase === "bet") {
       doDeal();
       return;
@@ -445,16 +435,17 @@ export function mount(root: HTMLElement): void {
     const dealBtn = must("#deal") as HTMLButtonElement;
     const betting = session.phase === "bet";
     const paying = isPayingOut();
-    (must("#bet-one") as HTMLButtonElement).disabled = paying || !betting || session.credits < 1;
-    (must("#bet-max") as HTMLButtonElement).disabled = paying || !betting || session.credits < 1;
+    (must("#bet-one") as HTMLButtonElement).disabled = !betting || session.credits < 1;
+    (must("#bet-max") as HTMLButtonElement).disabled = !betting || session.credits < 1;
     if (betting) {
       dealBtn.textContent = "DEAL";
-      dealBtn.disabled = paying || session.credits < session.bet || session.bet < 1;
+      // During a payout the bank already includes the win, so DEAL/BET stay enabled.
+      dealBtn.disabled = session.credits < session.bet || session.bet < 1;
     } else {
       const warned = paused && warnedMask === session.holds && analysis !== null;
       const decision = warned ? reviewDecision(analysis as Analysis, session.holds) : null;
       dealBtn.textContent = decision && !decision.optimal ? "DRAW ANYWAY" : "DRAW";
-      dealBtn.disabled = paying;
+      dealBtn.disabled = false;
     }
     root.querySelector(".cabinet")?.classList.toggle("is-paying", paying);
     const pill = must("#mode-pill");
@@ -494,11 +485,13 @@ export function mount(root: HTMLElement): void {
   }
 
   /**
-   * Count WIN/CREDIT up and lock the cabinet until both the meter roll and
-   * the audible jingle have finished. Deal, bet, and their keys are ignored
-   * until then so the player cannot skip the payout. If sound is muted or
-   * not yet unlocked, the lock lasts only for the count-up. Hiding the tab
-   * jumps to the final meters and unlocks so the game cannot stay stuck.
+   * Count WIN/CREDIT up. After a short double-tap guard, DEAL/DRAW (and
+   * Space/Enter) finish the payout at once and deal the next hand; BET ONE
+   * and BET MAX finish it, then apply the bet. HOLD stays ignored. Credits
+   * are already on the session (the count-up is display only) so a skip
+   * cannot pay twice. If sound is muted or not yet unlocked, the lock lasts
+   * only for the count-up. Hiding the tab or the 12s failsafe jumps to the
+   * final meters so the game cannot stay stuck.
    */
   function startPayout(win: number, creditBefore: number, delayMs: number, category: number): void {
     const plan = payoutPlan(win);
@@ -530,7 +523,8 @@ export function mount(root: HTMLElement): void {
       setMeters();
     };
     payoutTimer = window.setTimeout(step, delayMs);
-    payoutUntil = performance.now() + lock.lockMs;
+    payoutStartedAt = performance.now();
+    payoutUntil = payoutStartedAt + lock.lockMs;
     payoutUnlockTimer = window.setTimeout(() => clearPayout({ cut: false, render: true }), lock.lockMs);
     payoutFailsafeTimer = window.setTimeout(() => finishPayout(true), PAYOUT_FAILSAFE_MS);
   }
@@ -549,6 +543,7 @@ export function mount(root: HTMLElement): void {
       payoutFailsafeTimer = null;
     }
     payoutUntil = 0;
+    payoutStartedAt = 0;
     if (shown !== null) {
       shown = null;
       setMeters();
@@ -557,7 +552,7 @@ export function mount(root: HTMLElement): void {
     if (opts.render) render();
   }
 
-  /** Jump the meters to their final values. Used when the tab is hidden or the failsafe fires. */
+  /** Jump the meters to their final values. Used by a player skip, a hidden tab, or the failsafe. Does not change session.credits. */
   function finishPayout(cut: boolean): void {
     clearPayout({ cut, render: true });
   }
