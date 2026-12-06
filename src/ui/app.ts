@@ -942,10 +942,10 @@ function template(): string {
           <button type="button" id="menu" class="menu-btn">MENU</button>
         </div>
       </header>
-      <div id="practice-badge" class="practice-badge" hidden>
-        <strong>PRACTICE</strong><span id="practice-badge-text"></span>
-      </div>
       <div class="machine">
+        <div id="practice-badge" class="practice-badge" hidden>
+          <strong>PRACTICE</strong><span id="practice-badge-text"></span>
+        </div>
         <div class="glass">
           <div id="paytable" class="paytable" role="table" aria-label="Pay table"></div>
           <p id="status" class="status" aria-live="polite"></p>
