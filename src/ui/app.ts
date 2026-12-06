@@ -13,6 +13,7 @@ import {
   draw,
   formatCards,
   formatEv,
+  holdCostLine,
   isPaying,
   isRed,
   payCredits,
@@ -28,6 +29,7 @@ import {
   totalMisses,
   setHolds,
   formatEvLost,
+  formatEvLostPerHand,
   summarizeStats,
   suitOf,
   toggleHold,
@@ -41,11 +43,11 @@ import {
   type TrainerStats,
 } from "../engine";
 import { cardBackSVG, cardFaceSVG, ensureCardSprite } from "./cardArt";
-import { STRATEGY_CHART } from "../engine/strategyChart.data";
 import { strategyHtml, type ChartView } from "./strategyView";
 import { Sound } from "./sound";
 import { canSkipPayout, meterAfter, payoutLock, payoutPlan, PAYOUT_FAILSAFE_MS, shouldUnlockOnPageshow, shouldUnlockOnVisible } from "./soundPlan";
 import { emptyRecap, recapText, recordRecap, type Recap } from "./recap";
+import { holdPrompt, isTouchDevice } from "./touch";
 import {
   freshSave,
   loadRecap,
@@ -60,6 +62,9 @@ import {
 } from "./storage";
 
 const DEAL_GAP_S = 0.11;
+/** The two trainer modes, in the panel and the Menu. */
+const OFF_LINE = "Just play. If you miss, you'll see the best hold after the draw.";
+const PAUSE_LINE = "If your hold isn't the best, DRAW stops and shows you the best one.";
 const SUIT_NAME = ["clubs", "diamonds", "hearts", "spades"];
 
 export function mount(root: HTMLElement): void {
@@ -94,9 +99,11 @@ export function mount(root: HTMLElement): void {
   /** performance.now() when the cabinet lock ends; 0 if unlocked. */
   let payoutUntil = 0;
   let payoutStartedAt = 0;
+  // Touch devices (a phone, or the app wrapper) have no number keys: the prompt and the Keys line change.
+  const touch = isTouchDevice();
   let status =
     session.phase === "hold"
-      ? "Hold cards with 1–5, then DRAW"
+      ? holdPrompt(touch)
       : session.lastWin > 0 && session.lastCategory !== null && isPaying(session.lastCategory)
         ? `${HAND_NAME[session.lastCategory]} pays ${session.lastWin}`
         : "Place your bet";
@@ -110,7 +117,7 @@ export function mount(root: HTMLElement): void {
   const statsDialog = must("#stats-dialog") as HTMLDialogElement;
   const paysDialog = must("#pays-dialog") as HTMLDialogElement;
   const strategyDialog = must("#strategy-dialog") as HTMLDialogElement;
-  let chartView: ChartView = "low";
+  let chartView: ChartView = "five";
   let fast = false;
   ensureCardSprite();
   buildPaytable(paytable);
@@ -337,7 +344,7 @@ export function mount(root: HTMLElement): void {
       warnedMask = session.holds;
       sound.click();
       paused = true;
-      status = "That hold gives up expected value";
+      status = "There's a better hold";
       render();
       return;
     }
@@ -387,7 +394,7 @@ export function mount(root: HTMLElement): void {
     session = setHolds(session, analysis.best.mask);
     sound.hold(true);
     paused = true;
-    status = "Best hold applied — DRAW when ready";
+    status = "Best hold set. Press DRAW.";
     render();
   }
 
@@ -411,7 +418,7 @@ export function mount(root: HTMLElement): void {
     lastMiss = null;
     freshMask = 31;
     playDeals(31);
-    status = "Hold cards with 1–5, then DRAW";
+    status = holdPrompt(touch);
     persist();
     render();
     scheduleAnalysis();
@@ -450,6 +457,7 @@ export function mount(root: HTMLElement): void {
         optimal: decision.optimal,
         firstTry,
         evGap: decision.optimal ? 0 : decision.evGap,
+        bet: wagered,
         playedLabel: decision.player.shape.label,
         optimalLabel: decision.best.shape.label,
         win: result.payout > 0 && isPaying(result.category) ? `${HAND_NAME[result.category]} pays ${result.payout}` : null,
@@ -507,12 +515,12 @@ export function mount(root: HTMLElement): void {
   }
 
   function renderStrategy(): void {
-    must("#strategy-body").innerHTML = strategyHtml(STRATEGY_CHART, chartView);
+    must("#strategy-body").innerHTML = strategyHtml(chartView);
   }
 
   function openStrategy(): void {
-    // Open on the view that matches the current bet.
-    chartView = session.bet === 5 ? "five" : "low";
+    // Always open on 5 COINS, the max-bet list; the 1–4 COINS button shows the other one.
+    chartView = "five";
     renderStrategy();
     strategyDialog.showModal();
     strategyDialog.scrollTop = 0;
@@ -582,7 +590,7 @@ export function mount(root: HTMLElement): void {
     note.classList.toggle("denied", practiceDenied && !ready);
     if (!ready) {
       const have = totalMisses(stats);
-      note.textContent = `Practice needs at least ${PRACTICE_MIN_MISSES} recorded misses to work from. You have ${have}. Play some hands with the trainer on, and the situations you miss most will come back here. Nothing changes until then.`;
+      note.textContent = `Practice needs ${PRACTICE_MIN_MISSES} misses to work from. You have ${have}. Keep playing and it starts on its own.`;
     }
   }
 
@@ -765,9 +773,9 @@ export function mount(root: HTMLElement): void {
     const name = mode === "off" ? "TRAINER OFF" : "TRAINER PAUSE";
     const hint =
       mode === "off"
-        ? "Just play. After a miss, the best hold is shown."
-        : "DRAW stops if your hold gives up value. The best hold is marked on the cards.";
-    let last = `<p class="recap none">Play a hand and your recap shows up here.</p>`;
+        ? OFF_LINE
+        : PAUSE_LINE;
+    let last = `<p class="recap none">Your last hand shows up here.</p>`;
     if (recap.last) {
       const t = recapText(recap.last);
       last = `<p class="recap ${t.kind}"><span class="mark" aria-hidden="true">${t.mark}</span><span class="recap-text"><strong>Last hand: ${esc(t.title)}</strong><span>${esc(t.detail)}</span></span></p>`;
@@ -789,7 +797,7 @@ export function mount(root: HTMLElement): void {
         <p class="rule">${hint}</p>
         ${last}
         ${chips ? `<ul class="chips" aria-label="Session">${chips}</ul>` : ""}
-        <p class="keys">Keys: 1–5 hold · Space deal/draw · B bet one · M bet max · S sound</p>
+        ${touch ? "" : `<p class="keys">Keys: 1–5 hold · Space deal/draw · B bet one · M bet max · S sound</p>`}
       </div>
     `;
   }
@@ -811,9 +819,8 @@ export function mount(root: HTMLElement): void {
           ${decision.optimal ? "" : `<button type="button" class="danger" data-action="anyway">DRAW ANYWAY</button>`}
         </div>`
       : "";
-    const gap = decision.optimal
-      ? ""
-      : `<p class="gap">Expected value given up: ${formatEv(decision.best.expectedPerCoin - decision.player.expectedPerCoin)} / coin.</p>`;
+    const costLine = holdCostLine(decision.best.expectedPerCoin - decision.player.expectedPerCoin);
+    const gap = decision.optimal ? "" : `<p class="gap">${esc(costLine)}</p>`;
     const sameHold = decision.player.mask === decision.best.mask;
     const compare = sameHold
       ? `<div class="holds-compare single">${compareBlock("This hold", decision.player)}</div>`
@@ -847,9 +854,8 @@ export function mount(root: HTMLElement): void {
       ${actions}
     `;
     setCoach("bad", html);
-    const bestCards = formatCards(decision.best.heldIds);
     announce(
-      `${decision.headline}. ${decision.rule} ${decision.reason} Best hold: ${decision.best.shape.label}, ${bestCards}. Your hold: ${formatEv(decision.player.expectedPerCoin)} per coin. Best hold: ${formatEv(decision.best.expectedPerCoin)} per coin.`,
+      `${decision.headline}. ${decision.rule} ${decision.reason} ${costLine} Your hold, ${decision.player.shape.label}: ${formatEv(decision.player.expectedPerCoin)} per coin. Best hold, ${decision.best.shape.label}: ${formatEv(decision.best.expectedPerCoin)} per coin.`,
     );
   }
 
@@ -857,15 +863,15 @@ export function mount(root: HTMLElement): void {
     const body = must("#stats-body");
     const summary = summarizeStats(stats);
     if (summary.hands === 0) {
-      body.innerHTML = `<p class="fine">Play a hand and the record will show up here. Every draw is scored, including when the trainer is off. A tie with the best hold counts as optimal. First try is the hold when you first press DRAW, before a Pause warning or Apply best hold.</p>`;
+      body.innerHTML = `<p class="fine">Play a hand and your record shows here. Every hand is scored even with the trainer off.</p>`;
     } else {
       const points = summary.returnGivenUp * 100;
+      const FIRST_TRY =
+        "First try means your hold the first time you press DRAW, before the trainer steps in. A hold that ties the best one counts as perfect.";
       const firstTry =
-        summary.initialHands === 0
-          ? "First-try stats will appear after the next hand. First try is the hold when you first press DRAW, before a Pause warning or Apply best hold. Fixing it afterwards still counts as a first-try miss. A tie with the best hold counts as perfect."
-          : summary.initialHands < summary.hands
-            ? `First-try stats cover ${formatInt(summary.initialHands)} of these ${formatInt(summary.hands)} hands; earlier hands were played before this was tracked. First try is the hold when you first press DRAW, before a Pause warning or Apply best hold.`
-            : "First try is the hold when you first press DRAW, before a Pause warning or Apply best hold. Fixing it afterwards still counts as a first-try miss. A tie with the best hold counts as perfect.";
+        summary.initialHands > 0 && summary.initialHands < summary.hands
+          ? `First-try stats cover ${formatInt(summary.initialHands)} of these ${formatInt(summary.hands)} hands; earlier hands were played before this was tracked. ${FIRST_TRY}`
+          : FIRST_TRY;
       body.innerHTML = `
         <div class="stat-grid">
           <div class="stat"><span>OPTIMAL HOLDS</span><strong>${pct(summary.optimalPct, 1)}</strong></div>
@@ -873,12 +879,12 @@ export function mount(root: HTMLElement): void {
           <div class="stat"><span>FIRST-TRY OPTIMAL</span><strong>${summary.initialHands ? pct(summary.initialOptimalPct, 1) : "—"}</strong></div>
           <div class="stat"><span>FIRST-TRY MISSES</span><strong>${summary.initialHands ? formatInt(summary.initialMisses) : "—"}</strong></div>
           <div class="stat"><span>EV LOST</span><strong>${formatEvLost(summary.evLostPerCoin, summary.evLost)}</strong></div>
-          <div class="stat"><span>EV LOST / HAND</span><strong>${formatEvLost(summary.evLostPerCoinPerHand, summary.evLostPerHand)}</strong></div>
-          <div class="stat"><span>YOUR EV RETURN</span><strong>${pct(summary.playedReturn)}</strong></div>
-          <div class="stat"><span>OPTIMAL ON THESE BETS</span><strong>${pct(summary.optimalReturn)}</strong></div>
+          <div class="stat"><span>EV LOST / HAND</span><strong>${formatEvLostPerHand(summary.evLostPerCoinPerHand, summary.evLostPerHand)}</strong></div>
+          <div class="stat"><span>YOUR RETURN (EXPECTED)</span><strong>${pct(summary.playedReturn)}</strong></div>
+          <div class="stat"><span>PERFECT PLAY, SAME CARDS</span><strong>${pct(summary.optimalReturn)}</strong></div>
         </div>
-        <p class="fine">Mistakes cost ${points.toFixed(2)} percentage points of return (${formatEv(summary.evLost)} credits on ${formatInt(summary.wagered)} wagered). Perfect play returns ${TEXTBOOK_RETURN_LABEL} at 5 coins and ${TEXTBOOK_RETURN_1_LABEL} at 1–4 coins. The optimal figure above is this session's cards, not that long-run average. Actual credits paid: ${formatInt(stats.actualPayout)} (${pct(summary.actualReturn)}), which is luck around the expected value. ${firstTry}</p>
-        <h3>Where the value goes</h3>
+        <p class="fine">Mistakes cost you ${points.toFixed(2)} points of return (${summary.evLost.toFixed(2)} credits on ${formatInt(summary.wagered)} bet). Over the long run perfect play pays back ${TEXTBOOK_RETURN_LABEL} at max bet, ${TEXTBOOK_RETURN_1_LABEL} at 1–4 coins. Actual payout: ${formatInt(stats.actualPayout)} credits (${pct(summary.actualReturn)}). The gap from your expected return is luck. ${firstTry}</p>
+        <h3>Where you lose value</h3>
         ${
           summary.situations.length
             ? `<table class="leaks"><thead><tr><th>SITUATION</th><th>DEALT</th><th>MISSED</th><th>FIRST MISS</th><th>EV LOST</th></tr></thead><tbody>
@@ -900,7 +906,7 @@ export function mount(root: HTMLElement): void {
                 .slice(0, 8)
                 .map(
                   (row) =>
-                    `<li>Played ${esc(row.playedLabel)} instead of ${esc(row.optimalLabel)} — ${row.count} time${row.count === 1 ? "" : "s"}, ${formatEv(row.evLost)} credits</li>`,
+                    `<li>Held ${esc(row.playedLabel)} instead of ${esc(row.optimalLabel)}: ${row.count} time${row.count === 1 ? "" : "s"}, −${row.evLost.toFixed(2)} credits</li>`,
                 )
                 .join("")}</ul>`
             : `<p class="fine">No mistakes yet.</p>`
@@ -981,8 +987,8 @@ function template(): string {
     </div>
     <dialog id="pays-dialog">
       <h2>SEE PAYS</h2>
-      <p class="fine">Full-pay 9/6 Jacks or Better. Bet 1 to 5 credits per hand. The royal flush pays 250 per credit, and 4,000 at 5 credits, which is why the best hold can change with the size of the bet.</p>
-      <p class="fine">Perfect play returns ${TEXTBOOK_RETURN_LABEL} at 5 credits and ${TEXTBOOK_RETURN_1_LABEL} at 1–4 credits.</p>
+      <p class="fine">Full-pay 9/6 Jacks or Better. Bet 1 to 5 coins. The royal pays 250 per coin, or 4,000 at max bet, so the best hold can change with your bet.</p>
+      <p class="fine">Perfect play pays back ${TEXTBOOK_RETURN_LABEL} at max bet and ${TEXTBOOK_RETURN_1_LABEL} at 1–4 coins.</p>
       <div class="row-end">
         <button type="button" id="open-strategy-pays" class="action">STRATEGY CHART</button>
         <button type="button" id="close-pays" class="action">CLOSE</button>
@@ -990,14 +996,14 @@ function template(): string {
     </dialog>
     <dialog id="settings">
       <h2>MENU</h2>
-      <p class="fine">The trainer can be changed in the middle of a hand. Stats are kept in every mode.</p>
+      <p class="fine">You can switch modes mid-hand, and Stats keep tracking.</p>
       <div class="choice">
-        <label><input type="radio" name="mode" value="off" /> <span><strong>Off</strong><small>Just play. After a miss, the best hold is shown.</small></span></label>
-        <label><input type="radio" name="mode" value="pause" /> <span><strong>Pause</strong><small>DRAW stops when the hold is short of the best expected value. The best hold is marked on the cards. Fix it, or draw anyway.</small></span></label>
+        <label><input type="radio" name="mode" value="off" /> <span><strong>Off</strong><small>${OFF_LINE}</small></span></label>
+        <label><input type="radio" name="mode" value="pause" /> <span><strong>Pause</strong><small>${PAUSE_LINE}</small></span></label>
       </div>
       <h3>PRACTICE</h3>
       <div class="choice">
-        <label><input type="checkbox" id="practice-on" /> <span><strong>Practice my misses</strong><small>About half your deals come from the situations you miss most. The rest stay random. Practice hands are scored on their own, so your % optimal, return and the leak table stay honest.</small></span></label>
+        <label><input type="checkbox" id="practice-on" /> <span><strong>Practice my misses</strong><small>About half your deals will be hands like the ones you miss most. They're scored separately, so your main stats aren't affected.</small></span></label>
       </div>
       <p id="practice-note" class="fine practice-note" hidden></p>
       <h3>SOUND</h3>
@@ -1015,7 +1021,7 @@ function template(): string {
         <button type="button" id="open-stats-2" class="action">STATS</button>
         <button type="button" id="open-strategy-menu" class="action">STRATEGY CHART</button>
       </div>
-      <p class="fine">Credits, the trainer mode, and the record stay on this device. Bet 1 to 5 credits. The royal pays 250 per coin, and 4,000 credits at 5 coins.</p>
+      <p class="fine">Everything stays on this device.</p>
       <div class="row-end"><button type="button" id="close-settings" class="action">CLOSE</button></div>
     </dialog>
     <dialog id="strategy-dialog" aria-labelledby="strategy-title">

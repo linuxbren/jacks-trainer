@@ -188,8 +188,17 @@ function existingPerCoin(prev: number | null | undefined, prevCredits: number): 
   return prevCredits === 0 ? 0 : null;
 }
 
-/** "12.426 / coin" when a per-coin total is known, otherwise "12.426 (credits)". */
+/** "12.43 / coin" when a per-coin total is known, otherwise "12.43 (credits)". Two decimals. */
 export function formatEvLost(perCoin: number | null | undefined, credits: number): string {
+  if (perCoin != null && Number.isFinite(perCoin)) return `${perCoin.toFixed(2)} / coin`;
+  return `${credits.toFixed(2)} (credits)`;
+}
+
+/**
+ * The EV LOST / HAND tile keeps three decimals: good play loses about 0.016 a hand, which
+ * two decimals would show as 0.02 or 0.00.
+ */
+export function formatEvLostPerHand(perCoin: number | null | undefined, credits: number): string {
   if (perCoin != null && Number.isFinite(perCoin)) return `${perCoin.toFixed(3)} / coin`;
   return `${credits.toFixed(3)} (credits)`;
 }

@@ -1,5 +1,5 @@
 import { cardText, heldFromMask } from "./cards";
-import { beatVerb, classifyHold, objectPhrase, subjectPhrase, type HoldShape } from "./classify";
+import { classifyHold, type HoldShape } from "./classify";
 import { compareDist, exactDistribution, expectedCredits, type Distribution } from "./distribution";
 import { payoutSum } from "./paytable";
 import { popcount } from "./tables";
@@ -36,7 +36,7 @@ export interface DecisionReview {
   /** Best few holds, including the optimum. */
   top: RankedHold[];
   headline: string;
-  /** "A low pair beats 4 to an outside straight." */
+  /** The action first, e.g. "Hold A♥ K♥ Q♥ J♥." */
   rule: string;
   reason: string;
   /** Credits of expected value given up. Zero on a tie. */
@@ -100,20 +100,19 @@ export function reviewDecision(analysis: Analysis, mask: number): DecisionReview
     reason = player.shape.blurb;
   } else if (best.shape.id === "nothing") {
     headline = "Not the best hold";
-    rule = "None of these cards are worth keeping.";
+    rule = "Throw all five away and draw new cards.";
     reason = best.shape.blurb;
   } else if (player.shape.baseId && player.shape.baseId === best.shape.id) {
     headline = "Not the best hold";
-    const word = best.shape.plural ? "themselves" : "itself";
-    rule = `Hold the ${best.shape.label} by ${word}.`;
+    rule = `Hold just the ${best.shape.label}: ${formatCards(best.heldIds)}.`;
     reason = player.shape.blurb;
   } else {
     headline = "Not the best hold";
-    rule = `${subjectPhrase(best.shape)} ${beatVerb(best.shape)} ${objectPhrase(player.shape)}.`;
+    rule = `Hold ${formatCards(best.heldIds)}.`;
     reason = best.shape.blurb;
   }
   if (!optimal && analysis.bet === 5 && best.shape.royalSensitive) {
-    reason += " At 5 coins the royal pays 4,000 instead of 1,250, so royal draws are worth more.";
+    reason += " At max bet the royal pays 4,000, so royal draws are worth more.";
   }
   return { player, best, optimal, alternatives, top, headline, rule, reason, evGap };
 }
@@ -123,8 +122,19 @@ export function formatCards(ids: readonly CardId[]): string {
   return ids.map(cardText).join(" ");
 }
 
+/** Expected value to two decimals, everywhere except EV LOST / HAND (see `formatEvLostPerHand`). */
 export function formatEv(credits: number): string {
-  return credits.toFixed(3);
+  return credits.toFixed(2);
+}
+
+/**
+ * "This hold costs you 0.46 per coin on average." A gap that two decimals would round to
+ * 0.00 keeps a third decimal, so the line never claims a miss costs nothing.
+ */
+export function holdCostLine(gapPerCoin: number): string {
+  const gap = Math.max(0, gapPerCoin);
+  const text = gap > 0 && gap.toFixed(2) === "0.00" ? gap.toFixed(3) : gap.toFixed(2);
+  return `This hold costs you ${text} per coin on average.`;
 }
 
 /** Re-export so callers can compare two holds without floating point. */

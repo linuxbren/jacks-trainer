@@ -5,6 +5,7 @@ import {
   emptyInitialPick,
   emptyStats,
   formatEvLost,
+  formatEvLostPerHand,
   markTrainerChose,
   normalizeStats,
   recordDecision,
@@ -249,7 +250,7 @@ describe("EV lost per coin", () => {
     const fiveThenOne = recordDecision(stats, { ...miss, wagered: 1, evLost: 0.4, playedEv: 0.8, optimalEv: 1.2 });
     expect(fiveThenOne.evLost).toBeCloseTo(1.9, 10);
     expect(fiveThenOne.evLostPerCoin).toBeCloseTo(0.7, 10);
-    expect(formatEvLost(fiveThenOne.evLostPerCoin, fiveThenOne.evLost)).toBe("0.700 / coin");
+    expect(formatEvLost(fiveThenOne.evLostPerCoin, fiveThenOne.evLost)).toBe("0.70 / coin");
   });
 
   it("derives per-coin from credits when every hand was 5 coins, or 1 coin, or a single hand", () => {
@@ -290,9 +291,10 @@ describe("EV lost per coin", () => {
     expect(allFive?.situations["low-pair"]?.evLostPerCoin).toBeCloseTo(0.4, 10);
     expect(allFive?.mistakes["low-pair=>four-outside-straight"]?.evLostPerCoin).toBeCloseTo(0.4, 10);
     const summary = summarizeStats(allFive!);
-    expect(formatEvLost(summary.evLostPerCoin, summary.evLost)).toBe("0.600 / coin");
-    expect(formatEvLost(summary.evLostPerCoinPerHand, summary.evLostPerHand)).toBe("0.060 / coin");
-    expect(formatEvLost(summary.situations[0]?.evLostPerCoin, summary.situations[0]!.evLost)).toBe("0.400 / coin");
+    expect(formatEvLost(summary.evLostPerCoin, summary.evLost)).toBe("0.60 / coin");
+    expect(formatEvLostPerHand(summary.evLostPerCoinPerHand, summary.evLostPerHand)).toBe("0.060 / coin");
+    expect(formatEvLost(summary.evLostPerCoinPerHand, summary.evLostPerHand)).toBe("0.06 / coin");
+    expect(formatEvLost(summary.situations[0]?.evLostPerCoin, summary.situations[0]!.evLost)).toBe("0.40 / coin");
   });
 
   it("keeps a stored per-coin total even if the credits could also be converted", () => {
@@ -329,11 +331,11 @@ describe("EV lost per coin", () => {
     if (!legacy) return;
     expect(legacy.evLostPerCoin).toBeNull();
     expect(legacy.situations["low-pair"]?.evLostPerCoin).toBeNull();
-    expect(formatEvLost(legacy.evLostPerCoin, legacy.evLost)).toBe("3.000 (credits)");
+    expect(formatEvLost(legacy.evLostPerCoin, legacy.evLost)).toBe("3.00 (credits)");
     const after = recordDecision(legacy, { ...miss, wagered: 5 });
     expect(after.evLost).toBeCloseTo(4.5, 10);
     expect(after.evLostPerCoin).toBeNull();
     expect(after.situations["low-pair"]?.evLostPerCoin).toBeNull();
-    expect(formatEvLost(after.evLostPerCoin, after.evLost)).toBe("4.500 (credits)");
+    expect(formatEvLost(after.evLostPerCoin, after.evLost)).toBe("4.50 (credits)");
   });
 });

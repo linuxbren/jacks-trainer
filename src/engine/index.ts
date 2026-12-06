@@ -45,9 +45,6 @@ export {
 } from "./distribution";
 export {
   classifyHold,
-  subjectPhrase,
-  objectPhrase,
-  beatVerb,
   type HoldShape,
 } from "./classify";
 export {
@@ -55,6 +52,7 @@ export {
   reviewDecision,
   formatCards,
   formatEv,
+  holdCostLine,
   sameValue,
   type RankedHold,
   type Analysis,
@@ -89,6 +87,7 @@ export {
   uniformBet,
   deriveEvLostPerCoin,
   formatEvLost,
+  formatEvLostPerHand,
   type TrainerStats,
   type DecisionRecord,
   type StatsSummary,

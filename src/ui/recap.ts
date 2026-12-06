@@ -17,8 +17,13 @@ export interface LastHand {
    * Older saves may omit this; normalizeRecap fills it in from `optimal`.
    */
   firstTry: boolean;
-  /** Expected credits given up by the drawn hold (0 when optimal). */
+  /** Expected credits given up by the drawn hold (0 when optimal), on `bet` coins. */
   evGap: number;
+  /**
+   * Coins bet on that hand, so the miss line can show the gap per coin. Older saves omit it;
+   * `normalizeRecap` leaves it out and `gapPerCoin` assumes a max bet (5), the usual play.
+   */
+  bet?: number;
   playedLabel: string;
   optimalLabel: string;
   /** e.g. "Two Pair pays 10", or null for no win. */
@@ -71,7 +76,8 @@ export function normalizeRecap(value: unknown): Recap {
     ) {
       // Old saves have no firstTry; treat the drawn hold as the first try.
       const firstTry = typeof l.firstTry === "boolean" ? l.firstTry : l.optimal;
-      last = { optimal: l.optimal, firstTry, evGap: Math.max(0, l.evGap), playedLabel, optimalLabel, win };
+      const bet = Number.isInteger(l.bet) && (l.bet as number) >= 1 && (l.bet as number) <= 5 ? (l.bet as number) : undefined;
+      last = { optimal: l.optimal, firstTry, evGap: Math.max(0, l.evGap), ...(bet ? { bet } : {}), playedLabel, optimalLabel, win };
     }
   }
   return { streak, best, last };
@@ -82,8 +88,13 @@ export interface RecapText {
   kind: "ok" | "miss" | "fixed";
   /** Short headline, e.g. "Optimal hold". */
   title: string;
-  /** Detail line, e.g. "Two Pair pays 10" or "Best hold applied: 4 to a flush · No win". */
+  /** Detail line, e.g. "Two Pair pays 10" or "Best hold set: 4 to a flush · No win". */
   detail: string;
+}
+
+/** Credits given up, per coin bet. A save from before `bet` was kept is read as a max-bet hand. */
+export function gapPerCoin(last: LastHand): number {
+  return last.evGap / (last.bet ?? 5);
 }
 
 export function recapText(last: LastHand): RecapText {
@@ -93,18 +104,14 @@ export function recapText(last: LastHand): RecapText {
     return {
       mark: "↺",
       kind: "fixed",
-      title: "Fixed by trainer",
-      detail: `Best hold applied: ${last.optimalLabel} · ${outcome}`,
+      title: "Trainer fixed it",
+      detail: `Best hold set: ${last.optimalLabel} · ${outcome}`,
     };
   }
   return {
     mark: "✗",
     kind: "miss",
     title: "Missed",
-    detail: `${capitalize(last.playedLabel)} instead of ${last.optimalLabel}, −${last.evGap.toFixed(2)} cr · ${outcome}`,
+    detail: `Held ${last.playedLabel}, best was ${last.optimalLabel} (−${gapPerCoin(last).toFixed(2)} / coin) · ${outcome}`,
   };
-}
-
-function capitalize(s: string): string {
-  return s ? s[0]!.toUpperCase() + s.slice(1) : s;
 }

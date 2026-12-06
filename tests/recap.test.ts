@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyRecap, normalizeRecap, recapText, recordRecap, type LastHand } from "../src/ui/recap";
+import { emptyRecap, gapPerCoin, normalizeRecap, recapText, recordRecap, type LastHand } from "../src/ui/recap";
 
 const hit = (extra: Partial<LastHand> = {}): LastHand => ({
   optimal: true,
@@ -11,9 +11,9 @@ const hit = (extra: Partial<LastHand> = {}): LastHand => ({
   ...extra,
 });
 const miss = (extra: Partial<LastHand> = {}): LastHand =>
-  hit({ optimal: false, firstTry: false, evGap: 0.42, playedLabel: "king, queen", optimalLabel: "4 to a flush", ...extra });
+  hit({ optimal: false, firstTry: false, evGap: 2.1, bet: 5, playedLabel: "one high card", optimalLabel: "4 to a flush", ...extra });
 const fixed = (extra: Partial<LastHand> = {}): LastHand =>
-  hit({ firstTry: false, playedLabel: "king, queen", ...extra });
+  hit({ firstTry: false, playedLabel: "one high card", ...extra });
 
 describe("recap streaks", () => {
   it("counts consecutive first-try optimal holds and tracks the best run", () => {
@@ -58,11 +58,19 @@ describe("recap text", () => {
     expect(recapText(hit()).detail).toBe("No win");
   });
 
-  it("describes a miss with the better hold and the EV given up", () => {
+  it("describes a miss with what you held, the best hold, and the gap per coin", () => {
     const t = recapText(miss());
     expect(t.mark).toBe("✗");
     expect(t.kind).toBe("miss");
-    expect(t.detail).toBe("King, queen instead of 4 to a flush, −0.42 cr · No win");
+    expect(t.title).toBe("Missed");
+    expect(t.detail).toBe("Held one high card, best was 4 to a flush (−0.42 / coin) · No win");
+  });
+
+  it("shows the gap per coin whatever the bet was, and reads an old save as a max-bet hand", () => {
+    expect(gapPerCoin(miss({ bet: 1, evGap: 0.42 }))).toBeCloseTo(0.42, 10);
+    expect(gapPerCoin(miss({ bet: 5, evGap: 2.1 }))).toBeCloseTo(0.42, 10);
+    const { bet: _bet, ...old } = miss({ evGap: 2.1 });
+    expect(recapText(old).detail).toContain("(−0.42 / coin)");
   });
 
   it("describes a hand that was wrong first and then fixed by the trainer", () => {
@@ -70,8 +78,8 @@ describe("recap text", () => {
     expect(t).toEqual({
       mark: "↺",
       kind: "fixed",
-      title: "Fixed by trainer",
-      detail: "Best hold applied: 4 to a flush · Two Pair pays 10",
+      title: "Trainer fixed it",
+      detail: "Best hold set: 4 to a flush · Two Pair pays 10",
     });
   });
 });
@@ -111,6 +119,14 @@ describe("normalizeRecap", () => {
       win: null,
     });
     expect(recapText(loadedMiss.last!).kind).toBe("miss");
+  });
+
+  it("keeps a valid bet and drops a junk one", () => {
+    const base = { streak: 0, best: 0, last: { optimal: false, firstTry: false, evGap: 1, playedLabel: "a", optimalLabel: "b", win: null } };
+    expect(normalizeRecap({ ...base, last: { ...base.last, bet: 3 } }).last?.bet).toBe(3);
+    for (const bad of [0, 6, 2.5, "5", null]) {
+      expect(normalizeRecap({ ...base, last: { ...base.last, bet: bad } }).last).not.toHaveProperty("bet");
+    }
   });
 
   it("falls back to empty on junk and repairs best < streak", () => {

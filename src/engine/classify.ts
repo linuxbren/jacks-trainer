@@ -42,196 +42,196 @@ const S = {
     "nothing",
     "nothing",
     "",
-    "None of these cards are worth keeping. Draw five new ones.",
+    "Nothing worth keeping. Draw five new cards.",
   ),
   royal: shape(
     "royal-flush",
     "dealt royal flush",
     "a",
-    "The hand is already a royal flush. Hold every card.",
+    "Royal flush. Hold all five.",
   ),
   straightFlush: shape(
     "straight-flush",
     "dealt straight flush",
     "a",
-    "The hand is already a straight flush. Hold every card.",
+    "Straight flush. Hold all five.",
   ),
   fourKind: shape(
     "four-kind",
     "dealt four of a kind",
     "",
-    "Four of a kind is already paid. Hold every card.",
+    "Four of a kind. Hold all five.",
   ),
   fourKindOnly: shape(
     "four-kind-only",
     "four of a kind",
     "",
-    "The four of a kind is paid no matter which card fills the fifth spot.",
+    "Four of a kind pays the same whatever the fifth card is.",
   ),
   fullHouse: shape(
     "full-house",
     "dealt full house",
     "a",
-    "A full house is already paid. Hold every card.",
+    "Full house. Hold all five.",
   ),
   flush: shape(
     "flush",
     "dealt flush",
     "a",
-    "A flush is already paid. Hold all five cards unless four of them are four to a royal.",
+    "Made flush. Keep it, unless four of the cards are 4 to a royal.",
   ),
   straight: shape(
     "straight",
     "dealt straight",
     "a",
-    "A straight is already paid. Hold all five cards unless four of them are four to a royal.",
+    "Made straight. Keep it, unless four of the cards are 4 to a royal.",
   ),
   fourRoyal: shape(
     "four-royal",
     "4 to a royal",
     "",
-    "One card makes the royal. The draw is strong enough to break a dealt flush or a dealt straight.",
+    "One card away from a royal. Worth breaking up a flush or straight for.",
     { royalSensitive: true },
   ),
   fourOutsideSf: shape(
     "four-outside-sf",
-    "4 to an outside straight flush",
+    "4 to an open-ended straight flush",
     "",
-    "Two different ranks finish a straight flush, and other cards of the suit make a flush.",
+    "Open-ended straight flush draw. Two cards make the straight flush, and the rest of the suit makes a flush.",
   ),
   fourInsideSf: shape(
     "four-inside-sf",
-    "4 to an inside straight flush",
+    "4 to a gutshot straight flush",
     "",
-    "One rank finishes a straight flush. Other cards of the suit still make a flush.",
+    "Gutshot straight flush draw. One card makes the straight flush, and the rest of the suit makes a flush.",
   ),
   threeKind: shape(
     "three-kind",
     "three of a kind",
     "",
-    "Three of a kind is paid, and two new cards can make a full house or four of a kind. Hold only the three.",
+    "Three of a kind already pays. Drop the other two and draw for a full house or quads.",
   ),
   twoPair: shape(
     "two-pair",
     "two pair",
     "",
-    "Two pair is paid, and one card of either rank makes a full house. Throw the side card away.",
+    "Two pair already pays. Drop the fifth card. 4 outs make a full house.",
   ),
   highPair: shape(
     "high-pair",
     "high pair",
     "a",
-    "A pair of jacks or better is paid, and three new cards can make trips or a full house. Keep the pair.",
+    "Jacks or better already pays. Hold the pair and draw three.",
   ),
   lowPair: shape(
     "low-pair",
     "low pair",
     "a",
-    "A low pair is not paid yet. Three new cards can make trips, a full house, or four of a kind.",
+    "A low pair doesn't pay yet, but it beats most draws. Draw three for trips or better.",
   ),
   threeRoyal: shape(
     "three-royal",
     "3 to a royal",
     "",
-    "Three suited royal cards can become a royal, a straight flush, a flush, or a straight.",
+    "3 to a royal. Draws to a royal, flush or straight, and the high cards can pair.",
     { royalSensitive: true },
   ),
   fourFlush: shape(
     "four-flush",
     "4 to a flush",
     "",
-    "One more card of the suit makes a flush, which pays 6 for 1.",
+    "4 to a flush. 9 outs to a flush, which pays 6.",
   ),
   fourOutside: shape(
     "four-outside-straight",
-    "4 to an outside straight",
+    "4 to an open-ended straight",
     "",
-    "Either end completes the straight. Eight cards pay 4 for 1.",
+    "Open-ended straight draw. 8 outs to a straight, which pays 4.",
   ),
   fourInside: shape(
     "four-inside-straight",
-    "4 to an inside straight",
+    "4 to a gutshot straight",
     "",
-    "Only one rank fills this straight, so just four cards help.",
+    "Gutshot straight draw. Only 4 outs.",
   ),
   threeSf: shape(
     "three-sf",
     "3 to a straight flush",
     "",
-    "Three to a straight flush can still reach a straight flush, a flush, or a straight.",
+    "3 to a straight flush. Draws to a straight flush, flush or straight.",
   ),
   twoSuitedHigh: shape(
     "two-suited-high",
     "two suited high cards",
     "",
-    "Two suited high cards can make a paying pair, a flush, or a royal.",
+    "Two suited high cards. Either can pair up, and they draw to a flush or a royal.",
     { plural: true, royalSensitive: true },
   ),
   suitedHighTen: shape(
     "suited-high-ten",
-    "suited high card and ten",
+    "high card and ten, suited",
     "a",
-    "An ace, king, queen, or jack suited with a ten is two cards toward a royal.",
+    "High card and ten of the same suit. Two cards toward a royal.",
     { royalSensitive: true },
   ),
   twoUnsuitedHigh: shape(
     "two-unsuited-high",
-    "two unsuited high cards",
+    "two offsuit high cards",
     "",
-    "Two high cards of different suits can still make a paying pair.",
+    "Two offsuit high cards. Either one can pair up for a win.",
     { plural: true },
   ),
   threeUnsuitedHigh: shape(
     "three-unsuited-high",
-    "3 unsuited high cards (K-Q-J)",
+    "K-Q-J offsuit",
     "",
-    "Keep all three. Any jack, queen, or king you draw makes a paying pair, and the three cards still draw to a straight. That beats keeping just two of them.",
+    "Keep all three. Pairing any of them pays, and they draw to a straight.",
     { plural: true },
   ),
   oneHigh: shape(
     "one-high",
-    "single high card",
-    "a",
-    "With nothing stronger to hold, keep one jack, queen, king, or ace and draw four.",
+    "one high card",
+    "",
+    "Nothing better here. Keep the high card and draw four.",
   ),
   threeFlush: shape(
     "three-flush",
     "3 to a flush",
     "",
-    "Three cards of one suit are a weak flush draw.",
+    "3 to a flush is too weak to hold.",
   ),
   twoSuitedLow: shape(
     "two-suited-low",
     "two suited low cards",
     "",
-    "Two low suited cards are a thin draw.",
+    "Two low suited cards are too weak to hold.",
     { plural: true },
   ),
   oneLow: shape(
     "one-low",
-    "single low card",
-    "a",
-    "A single low card does not pay and does not draw to a paying pair.",
+    "one low card",
+    "",
+    "A low card can't make a paying pair. Don't hold it.",
   ),
   twoLow: shape(
     "two-low",
     "two low cards",
     "",
-    "Two low cards do not pay. A high card, if you have one, is the card to keep.",
+    "Low cards don't pay. If you have a high card, keep that instead.",
     { plural: true },
   ),
   lowCards: shape(
     "low-cards",
     "low cards",
     "",
-    "These low cards do not pay and do not form a draw worth keeping.",
+    "Low cards with no real draw. Not worth holding.",
     { plural: true },
   ),
   unrelated: shape(
     "unrelated",
-    "unrelated cards",
+    "no draw",
     "",
-    "These cards do not form a paying hand or a draw worth keeping.",
+    "No paying hand and no real draw here.",
     { plural: true },
   ),
 };
@@ -247,39 +247,39 @@ export const ALL_SHAPES: readonly HoldShape[] = Object.values(S);
 const CHART_ONLY: readonly HoldShape[] = [
   shape(
     "four-inside-straight-0",
-    "4 to an inside straight with no high cards",
+    "gutshot with no high cards",
     "",
-    "Only one rank fills the straight and no card pairs for a payout. Drawing five new cards is worth as much or more.",
+    "Not worth holding. Draw five new cards.",
   ),
   shape(
     "four-inside-straight-1-2",
-    "4 to an inside straight with 1 or 2 high cards",
+    "gutshot with 1 or 2 high cards",
     "",
-    "Only one rank fills the straight. One or two high cards are not enough to make it worth holding over a single high card or two unsuited high cards.",
+    "Not worth holding. Keep just the high cards.",
   ),
   shape(
     "four-inside-straight-3",
-    "4 to an inside straight with 3 high cards",
+    "gutshot with 3 high cards",
     "",
-    "Only one rank fills the straight, but three high cards can also pair up for a payout, which is worth holding.",
+    "Gutshot, but the three high cards can pair.",
   ),
   shape(
     "four-inside-straight-4",
-    "4 to an inside straight with 4 high cards (A-K-Q-J)",
+    "A-K-Q-J offsuit",
     "",
-    "Only a ten fills the straight, but any of four high cards can also pair up for a payout, which is worth holding.",
+    "Gutshot, but all four can pair.",
   ),
   shape(
     "three-flush-0-1",
     "3 to a flush with 0 or 1 high card",
     "",
-    "A weak flush draw. A single high card or drawing five new cards is better.",
+    "Not worth holding.",
   ),
   shape(
     "three-flush-2",
     "3 to a flush with 2 high cards",
     "",
-    "Two suited high cards can pair up for a payout and a third suited card adds a flush draw.",
+    "Worth holding at 1–4 coins only.",
   ),
 ];
 
@@ -317,25 +317,25 @@ export function shapeById(id: string): HoldShape | undefined {
 }
 
 const EXTRA_BLURB: Record<string, string> = {
-  "high-pair": "Keep the high pair by itself. Extra cards only get in the way of the three-card draw.",
-  "low-pair": "Keep the low pair by itself and draw three cards.",
-  "three-kind": "Hold the three of a kind and draw two. Kickers block the full-house draw.",
-  "two-pair": "Throw away the side card. One draw can turn two pair into a full house.",
-  "four-royal": "Hold the four royal cards alone. The extra card cannot help them.",
-  "four-flush": "Hold the four flush cards alone so one draw can finish the flush.",
-  "one-high": "Hold the high card by itself. Low kickers do not earn their keep.",
-  "three-royal": "Hold the three royal cards alone. The extra cards are not part of the draw.",
-  "four-outside-straight": "Hold the four straight cards alone.",
-  "four-inside-straight": "Hold the four straight cards alone.",
-  "two-suited-high": "Hold the two suited high cards alone.",
-  "two-unsuited-high": "Hold the two high cards alone.",
-  "three-unsuited-high": "Hold the king, queen, and jack alone. Other cards only get in the way.",
+  "high-pair": "Hold just the pair. A kicker only hurts your draw.",
+  "low-pair": "Hold just the pair and draw three.",
+  "three-kind": "Hold just the three of a kind. Drop the kicker and draw two.",
+  "two-pair": "Drop the fifth card. 4 outs make a full house.",
+  "four-royal": "Hold just the four royal cards. The fifth card can't help.",
+  "four-flush": "Hold just the four suited cards.",
+  "one-high": "Hold just the high card. Low kickers don't help.",
+  "three-royal": "Hold just the three royal cards.",
+  "four-outside-straight": "Hold just the four straight cards.",
+  "four-inside-straight": "Hold just the four straight cards.",
+  "two-suited-high": "Hold just the two suited high cards.",
+  "two-unsuited-high": "Hold just the two high cards.",
+  "three-unsuited-high": "Hold just the K-Q-J.",
 };
 
 function extraShape(base: HoldShape, extraCount: number): HoldShape {
   const label =
     extraCount === 1 ? `${base.label} with an extra card` : `${base.label} with extra cards`;
-  return shape(`${base.id}-extra`, label, base.article, EXTRA_BLURB[base.id] ?? `Hold the ${base.label} by itself.`, {
+  return shape(`${base.id}-extra`, label, base.article, EXTRA_BLURB[base.id] ?? `Hold just the ${base.label}.`, {
     plural: base.plural,
     royalSensitive: base.royalSensitive,
     baseId: base.id,
@@ -569,19 +569,4 @@ export function classifyHold(ids: readonly CardId[]): HoldShape {
   const highs = ids.some((id) => isHighRank(id >> 2) || isRoyalRank(id >> 2));
   if (!highs) return S.lowCards;
   return S.unrelated;
-}
-
-export function subjectPhrase(s: HoldShape): string {
-  if (!s.article) return s.label.charAt(0).toUpperCase() + s.label.slice(1);
-  const art = s.article === "an" ? "An" : "A";
-  return `${art} ${s.label}`;
-}
-
-export function objectPhrase(s: HoldShape): string {
-  if (!s.article) return s.label;
-  return `${s.article} ${s.label}`;
-}
-
-export function beatVerb(s: HoldShape): string {
-  return s.plural ? "beat" : "beats";
 }

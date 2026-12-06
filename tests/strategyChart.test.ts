@@ -16,7 +16,7 @@ import {
   type StrategyChartData,
 } from "../src/engine";
 import { STRATEGY_CHART } from "../src/engine/strategyChart.data";
-import { DECIDES, DECIDES_FLAG, moveNotes, strategyHtml, VARIES_FLAG } from "../src/ui/strategyView";
+import { strategyHtml } from "../src/ui/strategyView";
 
 function sampleDeals(count: number, seed: number): CardId[][] {
   const rng = mulberry32(seed);
@@ -136,7 +136,7 @@ describe("Nothing is the fallback", () => {
       expect(never?.vsNothing).toBeLessThan(0.5);
       expect(order.entries.some((e) => e.id === "four-inside-straight-0")).toBe(false);
     }
-    expect(strategyHtml(STRATEGY_CHART, "low")).toContain("Never the best hold:");
+    expect(strategyHtml("low")).toContain("Never hold:");
   });
 });
 
@@ -152,27 +152,6 @@ describe("chart-only splits by high cards", () => {
     // Everything else keeps the coach's name.
     expect(chartShapeOf(parseHand("Kh Qd Jc")).id).toBe("three-unsuited-high");
     expect(chartShapeOf(parseHand("5c 5d")).id).toBe("low-pair");
-  });
-});
-
-describe("rows whose place depends on the other cards", () => {
-  it("explain what decides them once the disagreement is large", () => {
-    for (const order of [STRATEGY_CHART.low, STRATEGY_CHART.five]) {
-      for (const entry of order.entries) {
-        if (entry.varies >= DECIDES_FLAG) {
-          expect(DECIDES[entry.id], `${entry.id} (${Math.round(entry.varies * 100)}%) needs a "what decides it" line`).toBeTruthy();
-        }
-      }
-    }
-  });
-
-  it("shows that line in the rendered row", () => {
-    for (const view of ["low", "five"] as const) {
-      const html = strategyHtml(STRATEGY_CHART, view);
-      for (const entry of STRATEGY_CHART[view].entries) {
-        if (entry.varies >= DECIDES_FLAG) expect(html).toContain(DECIDES[entry.id] as string);
-      }
-    }
   });
 });
 
@@ -199,28 +178,27 @@ describe("building a chart from deals", () => {
 
 describe("shape lookup", () => {
   it("resolves the coach's extra-card variants to a readable label", () => {
-    expect(shapeById("two-unsuited-high-extra")?.label).toBe("two unsuited high cards with an extra card");
+    expect(shapeById("two-unsuited-high-extra")?.label).toBe("two offsuit high cards with an extra card");
     expect(shapeById("high-pair")?.label).toBe("high pair");
     expect(shapeById("no-such-shape")).toBeUndefined();
   });
 });
 
 describe("chart view", () => {
-  it("renders one row per entry with the coach's own labels, and notes the 5-coin moves", () => {
+  it("shows both bet-size buttons, opens the list asked for, and drops the EV numbers", () => {
     for (const view of ["low", "five"] as const) {
-      const html = strategyHtml(STRATEGY_CHART, view);
-      const rows = html.match(/class="sc-row/g) ?? [];
-      expect(rows.length).toBe(STRATEGY_CHART[view].entries.length);
-      expect(html).toContain('aria-pressed="true"');
-      for (const entry of STRATEGY_CHART[view].entries) {
-        const label = shapeById(entry.id)?.label ?? entry.id;
-        expect(html).toContain(label.charAt(0).toUpperCase() + label.slice(1));
-      }
-      expect(html).toContain("5 coins changes the order");
-      expect(html).toContain("The fallback: when none of the holds above is in your hand, discard all five.");
+      const html = strategyHtml(view);
+      expect(html).toContain('data-view="low"');
+      expect(html).toContain('data-view="five"');
+      expect(html).toContain(`data-view="${view}" aria-pressed="true"`);
+      expect(html).toContain("Find the highest line that matches your cards and hold those.");
+      expect(html).not.toContain("EV");
+      expect(html).not.toContain("changes the order");
+      expect(html).not.toContain("Place depends");
+      expect(html).not.toContain("At 1–4 coins:");
+      expect(html).not.toContain("At 5 coins:");
     }
-    const notes = moveNotes([{ id: "four-royal", low: 5, five: 4 }]);
-    expect(notes).toEqual(["4 to a royal: #5 at 1–4 coins, #4 at 5 coins."]);
-    expect(VARIES_FLAG).toBeGreaterThan(0);
+    expect((strategyHtml("five").match(/class="sc-row/g) ?? []).length).toBe(19);
+    expect((strategyHtml("low").match(/class="sc-row/g) ?? []).length).toBe(20);
   });
 });
