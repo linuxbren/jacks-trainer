@@ -2,7 +2,7 @@ import { createSession, emptyStats, normalizeStats, type Session, type TrainerSt
 import { normalizeRecap, type Recap } from "./recap";
 import { normalizeSoundPref, type SoundPref } from "./soundPlan";
 
-export type TrainerMode = "off" | "pause" | "review";
+export type TrainerMode = "off" | "pause";
 
 const KEY = "jacks-trainer.v1";
 
@@ -18,8 +18,9 @@ export function loadSave(): SaveData | null {
     if (!raw) return null;
     const data = JSON.parse(raw) as Partial<SaveData>;
     const stats = normalizeStats(data.stats);
-    if (!data || !isSession(data.session) || !isMode(data.mode) || !stats) return null;
-    return { session: data.session, mode: data.mode, stats };
+    const mode = normalizeMode(data.mode);
+    if (!data || !isSession(data.session) || !mode || !stats) return null;
+    return { session: data.session, mode, stats };
   } catch {
     return null;
   }
@@ -37,8 +38,11 @@ export function freshSave(): SaveData {
   return { session: createSession(), mode: "pause", stats: emptyStats() };
 }
 
-function isMode(value: unknown): value is TrainerMode {
-  return value === "off" || value === "pause" || value === "review";
+/** Saved 'review' (removed) becomes Pause, which still explains a missed hold. */
+export function normalizeMode(value: unknown): TrainerMode | null {
+  if (value === "off" || value === "pause") return value;
+  if (value === "review") return "pause";
+  return null;
 }
 
 function isSession(value: unknown): value is Session {

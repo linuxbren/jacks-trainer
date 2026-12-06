@@ -96,7 +96,7 @@ export interface StatsSummary {
  * - Pause: the first DRAW press is the initial pick even if the trainer
  *   intercepts it and the player later changes the hold, applies the best
  *   hold, or draws anyway.
- * - Review and Off: that first DRAW is the actual draw, so initial equals final.
+ * - Off: that first DRAW is the actual draw, so initial equals final.
  * - If the trainer applies the best hold (or a hint is used) before the player
  *   ever presses DRAW, the hand is not initially perfect: the trainer chose it.
  * - Equal-EV holds count as perfect, same as the final-hold rule.

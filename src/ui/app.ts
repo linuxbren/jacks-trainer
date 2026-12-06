@@ -65,7 +65,8 @@ export function mount(root: HTMLElement): void {
   let paused = false;
   let warnedMask: number | null = null;
   let initialPick = emptyInitialPick();
-  let review: { dealt: readonly CardId[]; decision: DecisionReview } | null = null;
+  // Last suboptimal hold, kept so Off and Pause can show the best hold after the draw.
+  let lastMiss: { dealt: readonly CardId[]; decision: DecisionReview } | null = null;
   let confirmReset = false;
   // Bit i set = card i animates in (and gets its deal sound) the next time the cards are drawn.
   let freshMask = session.phase === "hold" ? 31 : 0;
@@ -157,9 +158,8 @@ export function mount(root: HTMLElement): void {
   settings.addEventListener("change", (event) => {
     const target = event.target;
     if (!(target instanceof HTMLInputElement) || target.name !== "mode") return;
-    if (target.value === "off" || target.value === "pause" || target.value === "review") {
+    if (target.value === "off" || target.value === "pause") {
       mode = target.value;
-      if (mode === "off") review = null;
       persist();
       render();
     }
@@ -320,7 +320,7 @@ export function mount(root: HTMLElement): void {
     paused = false;
     warnedMask = null;
     initialPick = emptyInitialPick();
-    review = null;
+    lastMiss = null;
     freshMask = 31;
     playDeals(31);
     status = "Hold cards with 1–5, then DRAW";
@@ -372,7 +372,7 @@ export function mount(root: HTMLElement): void {
     if (result.payout > 0 && isPaying(result.category)) {
       startPayout(result.payout, creditsBefore, dealMs + 140, result.category);
     }
-    review = mode === "off" ? null : { dealt, decision };
+    lastMiss = decision.optimal ? null : { dealt, decision };
     status =
       result.payout > 0 && isPaying(result.category)
         ? `${HAND_NAME[result.category]} pays ${result.payout}`
@@ -449,7 +449,7 @@ export function mount(root: HTMLElement): void {
     }
     root.querySelector(".cabinet")?.classList.toggle("is-paying", paying);
     const pill = must("#mode-pill");
-    pill.textContent = mode === "off" ? "TRAINER OFF" : mode === "pause" ? "TRAINER PAUSE" : "TRAINER REVIEW";
+    pill.textContent = mode === "off" ? "TRAINER OFF" : "TRAINER PAUSE";
     pill.className = `pill mode-${mode}`;
     const modeInput = settings.querySelector<HTMLInputElement>(`input[value="${mode}"]`);
     if (modeInput) modeInput.checked = true;
@@ -600,7 +600,10 @@ export function mount(root: HTMLElement): void {
       const id = hand[index];
       if (id !== undefined) {
         const name = `${RANK_LABEL[rankOf(id)]} of ${SUIT_NAME[suitOf(id)]}`;
-        slot.setAttribute("aria-label", held ? `${name}, held` : name);
+        const parts = [name];
+        if (held) parts.push("held");
+        if (suggested) parts.push("in the best hold");
+        slot.setAttribute("aria-label", parts.join(", "));
       }
     });
   }
@@ -630,13 +633,11 @@ export function mount(root: HTMLElement): void {
   /** Quiet state: mode name, a one-line hint, last-hand recap, streak and session chips. */
   function coachIdleHtml(): string {
     const summary = summarizeStats(stats);
-    const name = mode === "off" ? "TRAINER OFF" : mode === "pause" ? "TRAINER PAUSE" : "TRAINER REVIEW";
+    const name = mode === "off" ? "TRAINER OFF" : "TRAINER PAUSE";
     const hint =
       mode === "off"
-        ? "Just play. Every hand is still scored."
-        : mode === "pause"
-          ? "DRAW stops if your hold gives up value."
-          : "Draws go through; misses are explained after.";
+        ? "Just play. After a miss, the best hold is shown."
+        : "DRAW stops if your hold gives up value. The best hold is marked on the cards.";
     let last = `<p class="recap none">Play a hand and your recap shows up here.</p>`;
     if (recap.last) {
       const t = recapText(recap.last);
@@ -665,12 +666,11 @@ export function mount(root: HTMLElement): void {
 
   function renderCoach(): void {
     const live = paused && analysis && session.phase === "hold" ? reviewDecision(analysis, session.holds) : null;
-    const decision = live ?? (session.phase === "bet" ? review?.decision ?? null : null);
-    const dealt = live ? session.hand : review?.dealt;
-    // The trainer panel is always present. It shows the verdict only for a suboptimal hold
-    // (Pause intercept or a Review miss). A perfect or equal-EV hold is still recorded in the
-    // stats, but the panel goes quiet instead of announcing it.
-    if (!decision || !dealt || decision.optimal || (session.phase === "bet" && mode === "off")) {
+    const decision = live ?? (session.phase === "bet" ? lastMiss?.decision ?? null : null);
+    const dealt = live ? session.hand : lastMiss?.dealt;
+    // Verdict only for a suboptimal hold (Pause intercept, or after the draw in Off or Pause).
+    // A perfect or equal-EV hold is still recorded in the stats, but the panel stays quiet.
+    if (!decision || !dealt || decision.optimal) {
       setCoach("idle", coachIdleHtml());
       announce("");
       return;
@@ -689,14 +689,15 @@ export function mount(root: HTMLElement): void {
       ? `<div class="holds-compare single">${compareBlock("This hold", decision.player)}</div>`
       : `<div class="holds-compare">
           ${compareBlock("Your hold", decision.player)}
-          ${compareBlock(decision.optimal ? "Tied hold" : "Best hold", decision.best)}
+          ${compareBlock("Best hold", decision.best)}
         </div>`;
     const html = `
       <div class="coach-body">
         <h2>${esc(decision.headline)}</h2>
         <p class="rule">${esc(decision.rule)}</p>
-        ${compare}
         <p class="reason">${esc(decision.reason)}</p>
+        ${dealtHoldRow(dealt, decision.best.mask, decision.player.mask)}
+        ${compare}
         ${gap}
         <details class="more-holds">
           <summary>Other holds</summary>
@@ -717,7 +718,10 @@ export function mount(root: HTMLElement): void {
       ${actions}
     `;
     setCoach("bad", html);
-    announce(`${decision.headline}. ${decision.rule} ${decision.reason}`);
+    const bestCards = formatCards(decision.best.heldIds);
+    announce(
+      `${decision.headline}. ${decision.rule} ${decision.reason} Best hold: ${decision.best.shape.label}, ${bestCards}. Your hold: ${formatEv(decision.player.expectedCredits)} credits. Best hold: ${formatEv(decision.best.expectedCredits)} credits.`,
+    );
   }
 
   function renderStats(): void {
@@ -842,9 +846,8 @@ function template(): string {
       <h2>MENU</h2>
       <p class="fine">The trainer can be changed in the middle of a hand. Stats are kept in every mode.</p>
       <div class="choice">
-        <label><input type="radio" name="mode" value="off" /> <span><strong>Off</strong><small>Just play. Mistakes are still recorded.</small></span></label>
-        <label><input type="radio" name="mode" value="pause" /> <span><strong>Pause</strong><small>DRAW stops when the hold is short of the best expected value. Fix it, or draw anyway.</small></span></label>
-        <label><input type="radio" name="mode" value="review" /> <span><strong>Review</strong><small>The draw goes through, then the best hold and the reason are shown.</small></span></label>
+        <label><input type="radio" name="mode" value="off" /> <span><strong>Off</strong><small>Just play. After a miss, the best hold is shown.</small></span></label>
+        <label><input type="radio" name="mode" value="pause" /> <span><strong>Pause</strong><small>DRAW stops when the hold is short of the best expected value. The best hold is marked on the cards. Fix it, or draw anyway.</small></span></label>
       </div>
       <h3>SOUND</h3>
       <div class="sound-row">
@@ -905,10 +908,29 @@ function compareBlock(title: string, hold: DecisionReview["player"]): string {
   return `
     <div class="compare">
       <span class="k">${esc(title)} · ${esc(hold.shape.label)}</span>
-      <span class="cards-line">${esc(formatCards(hold.heldIds))}</span>
       <span class="ev">${formatEv(hold.expectedCredits)} cr · ${formatEv(hold.expectedPerCoin)} / coin</span>
     </div>
   `;
+}
+
+/** The five dealt cards, with the optimal hold marked. Used in Pause and after a miss. */
+function dealtHoldRow(dealt: readonly CardId[], bestMask: number, playerMask: number): string {
+  const cells = dealt
+    .map((id, index) => {
+      const best = (bestMask & (1 << index)) !== 0;
+      const held = (playerMask & (1 << index)) !== 0;
+      const name = `${RANK_LABEL[rankOf(id)]} of ${SUIT_NAME[suitOf(id)]}`;
+      const parts = [name];
+      if (held) parts.push("your hold");
+      if (best) parts.push("in the best hold");
+      const cls = "mini-slot" + (best ? " is-best" : "") + (held ? " is-held" : "");
+      return `<div class="${cls}" role="listitem" aria-label="${esc(parts.join(", "))}">
+        <span class="tag-row"><span class="tag tag-held">HELD</span><span class="tag tag-best">BEST</span></span>
+        <span class="playing-card ${isRed(id) ? "red" : "black"}">${cardFaceSVG(rankOf(id), suitOf(id))}</span>
+      </div>`;
+    })
+    .join("");
+  return `<div class="dealt-row" role="list" aria-label="Best hold on the dealt cards">${cells}</div>`;
 }
 
 function sameCards(a: readonly CardId[], b: readonly CardId[]): boolean {
