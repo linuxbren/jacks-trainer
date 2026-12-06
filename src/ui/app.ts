@@ -35,7 +35,7 @@ import {
 } from "../engine";
 import { cardBackSVG, cardFaceSVG, ensureCardSprite } from "./cardArt";
 import { Sound } from "./sound";
-import { meterAfter, payoutLock, payoutPlan, PAYOUT_FAILSAFE_MS } from "./soundPlan";
+import { meterAfter, payoutLock, payoutPlan, PAYOUT_FAILSAFE_MS, shouldUnlockOnPageshow, shouldUnlockOnVisible } from "./soundPlan";
 import { emptyRecap, recapText, recordRecap, type Recap } from "./recap";
 import {
   freshSave,
@@ -234,14 +234,23 @@ export function mount(root: HTMLElement): void {
     }
   });
 
-  // Browsers only allow audio after a gesture: create/resume the context on the first one.
+  // Browsers only allow audio after a gesture. iOS treats touchend/click/keydown
+  // as activation more reliably than pointerdown, which we still keep as an extra.
   const unlock = (): void => sound.unlock();
   window.addEventListener("pointerdown", unlock, { capture: true });
-  window.addEventListener("keydown", unlock, { capture: true });
   window.addEventListener("touchend", unlock, { capture: true });
+  window.addEventListener("click", unlock, { capture: true });
+  window.addEventListener("keydown", unlock, { capture: true });
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") finishPayout(true);
-    sound.setHidden(document.visibilityState === "hidden");
+    if (document.visibilityState === "hidden") {
+      finishPayout(true);
+      sound.setHidden(true);
+    } else if (shouldUnlockOnVisible(document.visibilityState)) {
+      sound.setHidden(false);
+    }
+  });
+  window.addEventListener("pageshow", (event) => {
+    if (shouldUnlockOnPageshow(event.persisted)) sound.setHidden(false);
   });
 
   const soundOn = must("#sound-on") as HTMLInputElement;

@@ -1,7 +1,18 @@
 // Cabinet sound effects, synthesized live with the Web Audio API. No audio files are loaded or shipped.
 // The context is created on the first user gesture (browsers refuse sound before that).
 
-import { betPingMidis, jingleFor, jingleLength, midiToHz, type Note, type SoundPref, DEFAULT_SOUND } from "./soundPlan";
+import {
+  betPingMidis,
+  canPlayOrQueue,
+  jingleFor,
+  jingleLength,
+  midiToHz,
+  shouldRecreate,
+  shouldResume,
+  type Note,
+  type SoundPref,
+  DEFAULT_SOUND,
+} from "./soundPlan";
 
 type Ctx = AudioContext;
 
@@ -12,6 +23,9 @@ export class Sound {
   private master: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   private pref: SoundPref;
+  /** In-flight ctx.resume(); sounds that arrive while it is pending are queued. */
+  private resuming: Promise<void> | null = null;
+  private queued: Array<() => void> = [];
 
   constructor(pref: SoundPref = DEFAULT_SOUND) {
     this.pref = { ...pref };
@@ -37,6 +51,7 @@ export class Sound {
   /** Call from a user gesture. Safe to call repeatedly. */
   unlock(): void {
     try {
+      if (this.ctx && shouldRecreate(this.ctx.state)) this.dropContext();
       if (!this.ctx) {
         const AC: typeof AudioContext | undefined =
           window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -51,17 +66,96 @@ export class Sound {
         this.master.connect(this.out);
         this.noise = this.makeNoise(this.ctx);
       }
-      if (this.ctx.state === "suspended") void this.ctx.resume();
+      // One-sample silent buffer, played inside the gesture: the standard iOS unlock.
+      this.prime();
+      this.resumeIfNeeded();
     } catch {
-      this.ctx = null;
+      this.dropContext();
     }
   }
 
-  /** Stop sounding when the tab is hidden so nothing piles up; resume when it returns. */
+  /** Resume an existing context after the tab comes back. Does not create one (no gesture). */
   setHidden(hidden: boolean): void {
     if (!this.ctx) return;
-    if (hidden) void this.ctx.suspend();
-    else if (this.pref.on) void this.ctx.resume();
+    if (hidden) {
+      this.queued = [];
+      this.resuming = null;
+      void this.ctx.suspend();
+      return;
+    }
+    if (this.pref.on) this.resumeIfNeeded();
+  }
+
+  private dropContext(): void {
+    this.ctx = null;
+    this.out = null;
+    this.master = null;
+    this.noise = null;
+    this.resuming = null;
+    this.queued = [];
+  }
+
+  /** Play a one-sample silent buffer now, while we still have a user gesture. */
+  private prime(): void {
+    if (!this.ctx) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);
+    const g = this.ctx.createGain();
+    g.gain.value = 0;
+    src.connect(g);
+    g.connect(this.ctx.destination);
+    try {
+      src.start(0);
+    } catch {
+      // Already started or the context rejected it; resume() still runs next.
+    }
+  }
+
+  private resumeIfNeeded(): void {
+    if (!this.ctx || !shouldResume(this.ctx.state) || this.resuming) return;
+    const ctx = this.ctx;
+    const work = ctx.resume().then(
+      () => {
+        if (this.resuming === work) this.resuming = null;
+        this.flushQueue();
+      },
+      () => {
+        if (this.resuming === work) this.resuming = null;
+      },
+    );
+    this.resuming = work;
+  }
+
+  private flushQueue(): void {
+    const jobs = this.queued.splice(0);
+    for (const job of jobs) job();
+  }
+
+  /**
+   * Run `play` now if the context is running, or queue it if a resume is in flight
+   * so the first-tap BET/DEAL sound is not dropped.
+   */
+  private withCtx(play: (ctx: Ctx) => void): void {
+    const ctx = this.ready();
+    if (ctx) {
+      play(ctx);
+      return;
+    }
+    if (
+      this.ctx &&
+      this.master &&
+      canPlayOrQueue(
+        this.ctx.state,
+        this.resuming !== null,
+        typeof document === "undefined" || document.visibilityState !== "hidden",
+        this.pref.on,
+      )
+    ) {
+      this.queued.push(() => {
+        const next = this.ready();
+        if (next) play(next);
+      });
+    }
   }
 
   /** Silence anything still playing (a jingle when the next hand is dealt). */
@@ -84,9 +178,11 @@ export class Sound {
     return this.ctx;
   }
 
-  /** True when a jingle would actually be heard (sound on, context running, tab visible). */
+  /** True when a jingle would actually be heard (sound on, running or resume pending, tab visible). */
   isAudible(): boolean {
-    return this.ready() !== null && this.pref.volume > 0;
+    if (!this.pref.on || this.pref.volume <= 0 || !this.ctx) return false;
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") return false;
+    return this.ctx.state === "running" || this.resuming !== null;
   }
 
   private makeNoise(ctx: Ctx): AudioBuffer {
@@ -148,68 +244,72 @@ export class Sound {
 
   /** A card slapping onto the felt: a short papery "chik". */
   deal(delaySec = 0): void {
-    const ctx = this.ready();
-    if (!ctx) return;
-    const t = ctx.currentTime + 0.01 + delaySec;
-    this.burst(ctx, t, 0.045, 3200 + Math.random() * 500, 0.9, 0.7);
-    this.burst(ctx, t, 0.03, 900, 1.2, 0.35);
-    this.tone(ctx, t, 180, 0.04, "sine", 0.25, { slideTo: 90 });
+    this.withCtx((ctx) => {
+      const t = ctx.currentTime + 0.01 + delaySec;
+      this.burst(ctx, t, 0.045, 3200 + Math.random() * 500, 0.9, 0.7);
+      this.burst(ctx, t, 0.03, 900, 1.2, 0.35);
+      this.tone(ctx, t, 180, 0.04, "sine", 0.25, { slideTo: 90 });
+    });
   }
 
   /** The cabinet's electronic HOLD beep; CANCEL is a lower, shorter one. */
   hold(on: boolean): void {
-    const ctx = this.ready();
-    if (!ctx) return;
-    const t = ctx.currentTime + 0.005;
-    if (on) {
-      this.tone(ctx, t, 1175, 0.07, "square", 0.16, { lowpass: 4000 });
-      this.tone(ctx, t + 0.045, 1568, 0.08, "square", 0.14, { lowpass: 4000 });
-    } else {
-      this.tone(ctx, t, 784, 0.07, "square", 0.15, { lowpass: 3000 });
-      this.tone(ctx, t + 0.04, 587, 0.07, "square", 0.13, { lowpass: 3000 });
-    }
+    this.withCtx((ctx) => {
+      const t = ctx.currentTime + 0.005;
+      if (on) {
+        this.tone(ctx, t, 1175, 0.07, "square", 0.16, { lowpass: 4000 });
+        this.tone(ctx, t + 0.045, 1568, 0.08, "square", 0.14, { lowpass: 4000 });
+      } else {
+        this.tone(ctx, t, 784, 0.07, "square", 0.15, { lowpass: 3000 });
+        this.tone(ctx, t + 0.04, 587, 0.07, "square", 0.13, { lowpass: 3000 });
+      }
+    });
   }
 
   /** A light mechanical button click. */
   click(): void {
-    const ctx = this.ready();
-    if (!ctx) return;
-    const t = ctx.currentTime + 0.005;
-    this.burst(ctx, t, 0.02, 2400, 2, 0.5);
-    this.tone(ctx, t, 520, 0.03, "square", 0.08, { lowpass: 1800 });
+    this.withCtx((ctx) => {
+      const t = ctx.currentTime + 0.005;
+      this.burst(ctx, t, 0.02, 2400, 2, 0.5);
+      this.tone(ctx, t, 520, 0.03, "square", 0.08, { lowpass: 1800 });
+    });
   }
 
   /** Coin-in dings, one per credit added to the bet, rising like coins dropping in. */
   bet(from: number, to: number): void {
-    const ctx = this.ready();
-    if (!ctx) return;
-    const t0 = ctx.currentTime + 0.005;
-    betPingMidis(from, to).forEach((midi, i) => {
-      const t = t0 + i * 0.075;
-      this.tone(ctx, t, midiToHz(midi), 0.28, "sine", 0.22, { attack: 0.002 });
-      this.tone(ctx, t, midiToHz(midi) * 2.76, 0.12, "sine", 0.07, { attack: 0.002 });
-      this.burst(ctx, t, 0.02, 6000, 1.5, 0.15);
+    this.withCtx((ctx) => {
+      const t0 = ctx.currentTime + 0.005;
+      betPingMidis(from, to).forEach((midi, i) => {
+        const t = t0 + i * 0.075;
+        this.tone(ctx, t, midiToHz(midi), 0.28, "sine", 0.22, { attack: 0.002 });
+        this.tone(ctx, t, midiToHz(midi) * 2.76, 0.12, "sine", 0.07, { attack: 0.002 });
+        this.burst(ctx, t, 0.02, 6000, 1.5, 0.15);
+      });
     });
   }
 
   /** One credit-meter tick while WIN counts up. */
   tick(progress: number): void {
-    const ctx = this.ready();
-    if (!ctx) return;
-    const t = ctx.currentTime + 0.003;
-    const f = 1560 + progress * 520;
-    this.tone(ctx, t, f, 0.028, "triangle", 0.15, { attack: 0.002 });
-    this.burst(ctx, t, 0.012, 7000, 2, 0.08);
+    this.withCtx((ctx) => {
+      const t = ctx.currentTime + 0.003;
+      const f = 1560 + progress * 520;
+      this.tone(ctx, t, f, 0.028, "triangle", 0.15, { attack: 0.002 });
+      this.burst(ctx, t, 0.012, 7000, 2, 0.08);
+    });
   }
 
   /** The win jingle for a hand category, starting after `delaySec`. Returns its length in seconds. */
   jingle(category: number, delaySec = 0): number {
     const notes = jingleFor(category);
-    const ctx = this.ready();
-    if (!ctx || notes.length === 0) return 0;
-    const base = ctx.currentTime + 0.02 + delaySec;
-    for (const n of notes) this.note(ctx, base, n);
-    return jingleLength(notes);
+    if (notes.length === 0) return 0;
+    let played = false;
+    this.withCtx((ctx) => {
+      const base = ctx.currentTime + 0.02 + delaySec;
+      for (const n of notes) this.note(ctx, base, n);
+      played = true;
+    });
+    // If the play was queued behind a pending resume, still report the length so the payout lock waits.
+    return played || this.resuming ? jingleLength(notes) : 0;
   }
 
   private note(ctx: Ctx, base: number, n: Note): void {

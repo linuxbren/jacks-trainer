@@ -10,6 +10,11 @@ import {
   payoutLock,
   payoutPlan,
   PAYOUT_FAILSAFE_MS,
+  canPlayOrQueue,
+  shouldRecreate,
+  shouldResume,
+  shouldUnlockOnPageshow,
+  shouldUnlockOnVisible,
 } from "../src/ui/soundPlan";
 
 describe("sound plan", () => {
@@ -112,5 +117,38 @@ describe("payout lock", () => {
       jingleMs: 0,
       lockMs: 0,
     });
+  });
+});
+
+describe("audio unlock state machine", () => {
+  it("resumes suspended and interrupted contexts, but not running or closed", () => {
+    expect(shouldResume("suspended")).toBe(true);
+    expect(shouldResume("interrupted")).toBe(true);
+    expect(shouldResume("running")).toBe(false);
+    expect(shouldResume("closed")).toBe(false);
+  });
+
+  it("recreates only a closed context", () => {
+    expect(shouldRecreate("closed")).toBe(true);
+    expect(shouldRecreate("suspended")).toBe(false);
+    expect(shouldRecreate("interrupted")).toBe(false);
+    expect(shouldRecreate("running")).toBe(false);
+  });
+
+  it("resumes on pageshow only from the back/forward cache, and on becoming visible", () => {
+    expect(shouldUnlockOnPageshow(true)).toBe(true);
+    expect(shouldUnlockOnPageshow(false)).toBe(false);
+    expect(shouldUnlockOnVisible("visible")).toBe(true);
+    expect(shouldUnlockOnVisible("hidden")).toBe(false);
+  });
+
+  it("plays immediately when running, queues while a resume is pending, and drops otherwise", () => {
+    expect(canPlayOrQueue("running", false, true, true)).toBe(true);
+    expect(canPlayOrQueue("suspended", true, true, true)).toBe(true);
+    expect(canPlayOrQueue("interrupted", true, true, true)).toBe(true);
+    expect(canPlayOrQueue("suspended", false, true, true)).toBe(false);
+    expect(canPlayOrQueue("running", false, false, true)).toBe(false);
+    expect(canPlayOrQueue("running", false, true, false)).toBe(false);
+    expect(canPlayOrQueue("closed", true, true, true)).toBe(false);
   });
 });

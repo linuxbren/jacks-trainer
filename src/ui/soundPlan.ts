@@ -170,3 +170,42 @@ export function normalizeSoundPref(value: unknown): SoundPref {
   const volume = typeof v.volume === "number" && Number.isFinite(v.volume) ? Math.min(1, Math.max(0, v.volume)) : DEFAULT_SOUND.volume;
   return { on: typeof v.on === "boolean" ? v.on : DEFAULT_SOUND.on, volume };
 }
+
+
+/**
+ * AudioContext-like states, including iOS Safari's "interrupted"
+ * (used after a call, another app's audio, or switching away).
+ * The unlock helpers stay free of browser APIs so they can be unit tested.
+ */
+export type AudioUnlockState = "suspended" | "running" | "closed" | "interrupted";
+
+/** Resume whenever the context exists and is not already running or closed. */
+export function shouldResume(state: string): boolean {
+  return state !== "running" && state !== "closed";
+}
+
+/** A closed context cannot be resumed; unlock should drop it and create a new one. */
+export function shouldRecreate(state: string): boolean {
+  return state === "closed";
+}
+
+/** Re-run resume on pageshow only when the page was restored from the back/forward cache. */
+export function shouldUnlockOnPageshow(persisted: boolean): boolean {
+  return persisted;
+}
+
+/** Re-run resume on visibilitychange only when the page has become visible. */
+export function shouldUnlockOnVisible(visibilityState: string): boolean {
+  return visibilityState === "visible";
+}
+
+/**
+ * Whether a sound can play now, or should be queued to play once a pending resume() settles.
+ * Hidden tabs and a closed context drop the sound. We never override the silent switch
+ * (no navigator.audioSession on the web).
+ */
+export function canPlayOrQueue(state: string, resumePending: boolean, visible: boolean, on: boolean): boolean {
+  if (!on || !visible || state === "closed") return false;
+  if (state === "running") return true;
+  return resumePending && shouldResume(state);
+}
