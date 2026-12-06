@@ -209,3 +209,24 @@ export function canPlayOrQueue(state: string, resumePending: boolean, visible: b
   if (state === "running") return true;
   return resumePending && shouldResume(state);
 }
+
+/**
+ * Track overlapping AudioContext.resume() calls (pointerdown, then the
+ * touchend/click iOS actually treats as a user gesture).
+ *
+ * Always start a new resume() when shouldResume is true, even if one is
+ * already in flight. `inflight` is the number of unsettled resumes.
+ * Flush the sound queue on the first fulfillment; if the last remaining
+ * resume rejects, drop the queue so those sounds cannot all fire later.
+ */
+export type ResumeFlightAction = "flush" | "drop" | "wait";
+
+export function resumeFlightAfter(
+  inflight: number,
+  outcome: "fulfilled" | "rejected",
+): { inflight: number; action: ResumeFlightAction } {
+  const next = Math.max(0, inflight - 1);
+  if (outcome === "fulfilled") return { inflight: next, action: "flush" };
+  if (next === 0) return { inflight: 0, action: "drop" };
+  return { inflight: next, action: "wait" };
+}

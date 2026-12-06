@@ -7,6 +7,7 @@ import {
   jingleFor,
   jingleLength,
   midiToHz,
+  resumeFlightAfter,
   shouldRecreate,
   shouldResume,
   type Note,
@@ -23,8 +24,10 @@ export class Sound {
   private master: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   private pref: SoundPref;
-  /** In-flight ctx.resume(); sounds that arrive while it is pending are queued. */
+  /** A resume() is in flight; sounds that arrive meanwhile are queued. */
   private resuming: Promise<void> | null = null;
+  /** Unsettled resume() calls, including overlapping pointerdown + touchend/click. */
+  private resumeInflight = 0;
   private queued: Array<() => void> = [];
 
   constructor(pref: SoundPref = DEFAULT_SOUND) {
@@ -66,7 +69,7 @@ export class Sound {
         this.master.connect(this.out);
         this.noise = this.makeNoise(this.ctx);
       }
-      // One-sample silent buffer, played inside the gesture: the standard iOS unlock.
+      // One-sample silent buffer, played inside the gesture until the context first runs.
       this.prime();
       this.resumeIfNeeded();
     } catch {
@@ -80,6 +83,7 @@ export class Sound {
     if (hidden) {
       this.queued = [];
       this.resuming = null;
+      this.resumeInflight = 0;
       void this.ctx.suspend();
       return;
     }
@@ -92,12 +96,15 @@ export class Sound {
     this.master = null;
     this.noise = null;
     this.resuming = null;
+    this.resumeInflight = 0;
     this.queued = [];
   }
 
   /** Play a one-sample silent buffer now, while we still have a user gesture. */
   private prime(): void {
-    if (!this.ctx) return;
+    // Once the context has reached "running", further primes are unnecessary
+    // until it leaves that state (for example iOS "interrupted").
+    if (!this.ctx || this.ctx.state === "running") return;
     const src = this.ctx.createBufferSource();
     src.buffer = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);
     const g = this.ctx.createGain();
@@ -112,18 +119,25 @@ export class Sound {
   }
 
   private resumeIfNeeded(): void {
-    if (!this.ctx || !shouldResume(this.ctx.state) || this.resuming) return;
+    // Always start a new resume() on a gesture, even if one is already pending:
+    // pointerdown may have started one that iOS will not honor; touchend/click is trusted.
+    if (!this.ctx || !shouldResume(this.ctx.state)) return;
     const ctx = this.ctx;
-    const work = ctx.resume().then(
-      () => {
-        if (this.resuming === work) this.resuming = null;
-        this.flushQueue();
-      },
-      () => {
-        if (this.resuming === work) this.resuming = null;
-      },
+    const work: Promise<void> = ctx.resume().then(
+      () => this.settleResume("fulfilled"),
+      () => this.settleResume("rejected"),
     );
-    this.resuming = work;
+    this.resumeInflight += 1;
+    // One promise is enough for the queue flag; it stays set until every in-flight resume settles.
+    if (!this.resuming) this.resuming = work;
+  }
+
+  private settleResume(outcome: "fulfilled" | "rejected"): void {
+    const { inflight, action } = resumeFlightAfter(this.resumeInflight, outcome);
+    this.resumeInflight = inflight;
+    if (inflight === 0) this.resuming = null;
+    if (action === "flush") this.flushQueue();
+    else if (action === "drop") this.queued = [];
   }
 
   private flushQueue(): void {

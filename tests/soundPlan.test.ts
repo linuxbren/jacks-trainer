@@ -11,6 +11,7 @@ import {
   payoutPlan,
   PAYOUT_FAILSAFE_MS,
   canPlayOrQueue,
+  resumeFlightAfter,
   shouldRecreate,
   shouldResume,
   shouldUnlockOnPageshow,
@@ -150,5 +151,25 @@ describe("audio unlock state machine", () => {
     expect(canPlayOrQueue("running", false, false, true)).toBe(false);
     expect(canPlayOrQueue("running", false, true, false)).toBe(false);
     expect(canPlayOrQueue("closed", true, true, true)).toBe(false);
+  });
+});
+
+describe("overlapping resume() calls", () => {
+  it("flushes the queue on the first resume that fulfills, even if another is still in flight", () => {
+    // pointerdown started one, touchend started a second
+    expect(resumeFlightAfter(2, "fulfilled")).toEqual({ inflight: 1, action: "flush" });
+    expect(resumeFlightAfter(1, "fulfilled")).toEqual({ inflight: 0, action: "flush" });
+  });
+
+  it("keeps the queue if an earlier resume rejects while another is still pending", () => {
+    // pointerdown rejected (not a trusted gesture); the touchend resume is still pending
+    expect(resumeFlightAfter(2, "rejected")).toEqual({ inflight: 1, action: "wait" });
+  });
+
+  it("drops the queue when the last remaining resume rejects, so sounds cannot all play later", () => {
+    expect(resumeFlightAfter(1, "rejected")).toEqual({ inflight: 0, action: "drop" });
+    const afterFirst = resumeFlightAfter(2, "rejected");
+    expect(afterFirst).toEqual({ inflight: 1, action: "wait" });
+    expect(resumeFlightAfter(afterFirst.inflight, "rejected")).toEqual({ inflight: 0, action: "drop" });
   });
 });
