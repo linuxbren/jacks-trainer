@@ -36,6 +36,8 @@ import {
   type TrainerStats,
 } from "../engine";
 import { cardBackSVG, cardFaceSVG, ensureCardSprite } from "./cardArt";
+import { STRATEGY_CHART } from "../engine/strategyChart.data";
+import { strategyHtml, type ChartView } from "./strategyView";
 import { Sound } from "./sound";
 import { canSkipPayout, meterAfter, payoutLock, payoutPlan, PAYOUT_FAILSAFE_MS, shouldUnlockOnPageshow, shouldUnlockOnVisible } from "./soundPlan";
 import { emptyRecap, recapText, recordRecap, type Recap } from "./recap";
@@ -98,6 +100,8 @@ export function mount(root: HTMLElement): void {
   const settings = must("#settings") as HTMLDialogElement;
   const statsDialog = must("#stats-dialog") as HTMLDialogElement;
   const paysDialog = must("#pays-dialog") as HTMLDialogElement;
+  const strategyDialog = must("#strategy-dialog") as HTMLDialogElement;
+  let chartView: ChartView = "low";
   let fast = false;
   ensureCardSprite();
   buildPaytable(paytable);
@@ -111,6 +115,29 @@ export function mount(root: HTMLElement): void {
     paysDialog.showModal();
   });
   onClick("#close-pays", () => paysDialog.close());
+  onClick("#open-strategy-pays", () => {
+    sound.click();
+    paysDialog.close();
+    openStrategy();
+  });
+  onClick("#open-strategy-menu", () => {
+    sound.click();
+    settings.close();
+    openStrategy();
+  });
+  onClick("#close-strategy", () => strategyDialog.close());
+  strategyDialog.addEventListener("click", (event) => {
+    const target = event.target;
+    if (target === strategyDialog) {
+      strategyDialog.close();
+      return;
+    }
+    const tab = target instanceof HTMLElement ? target.closest<HTMLElement>(".sc-tab") : null;
+    if (tab && (tab.dataset.view === "low" || tab.dataset.view === "five")) {
+      chartView = tab.dataset.view;
+      renderStrategy();
+    }
+  });
   onClick("#speed", () => {
     sound.click();
     fast = !fast;
@@ -183,7 +210,7 @@ export function mount(root: HTMLElement): void {
   });
 
   window.addEventListener("keydown", (event) => {
-    if (settings.open || statsDialog.open || paysDialog.open) return;
+    if (settings.open || statsDialog.open || paysDialog.open || strategyDialog.open) return;
     if (event.key >= "1" && event.key <= "5") {
       event.preventDefault();
       if (isPayingOut()) return;
@@ -428,6 +455,18 @@ export function mount(root: HTMLElement): void {
   function persist(): void {
     writeSave({ session, mode, stats });
     writeRecap(recap);
+  }
+
+  function renderStrategy(): void {
+    must("#strategy-body").innerHTML = strategyHtml(STRATEGY_CHART, chartView);
+  }
+
+  function openStrategy(): void {
+    // Open on the view that matches the current bet.
+    chartView = session.bet === 5 ? "five" : "low";
+    renderStrategy();
+    strategyDialog.showModal();
+    strategyDialog.scrollTop = 0;
   }
 
   function openStats(): void {
@@ -859,7 +898,10 @@ function template(): string {
       <h2>SEE PAYS</h2>
       <p class="fine">Full-pay 9/6 Jacks or Better. Bet 1 to 5 credits per hand. The royal flush pays 250 per credit, and 4,000 at 5 credits, which is why the best hold can change with the size of the bet.</p>
       <p class="fine">Perfect play returns ${TEXTBOOK_RETURN_LABEL} at 5 credits and ${TEXTBOOK_RETURN_1_LABEL} at 1–4 credits.</p>
-      <div class="row-end"><button type="button" id="close-pays" class="action">CLOSE</button></div>
+      <div class="row-end">
+        <button type="button" id="open-strategy-pays" class="action">STRATEGY CHART</button>
+        <button type="button" id="close-pays" class="action">CLOSE</button>
+      </div>
     </dialog>
     <dialog id="settings">
       <h2>MENU</h2>
@@ -881,9 +923,15 @@ function template(): string {
       </div>
       <div class="stack">
         <button type="button" id="open-stats-2" class="action">STATS</button>
+        <button type="button" id="open-strategy-menu" class="action">STRATEGY CHART</button>
       </div>
       <p class="fine">Credits, the trainer mode, and the record stay on this device. Bet 1 to 5 credits. The royal pays 250 per coin, and 4,000 credits at 5 coins.</p>
       <div class="row-end"><button type="button" id="close-settings" class="action">CLOSE</button></div>
+    </dialog>
+    <dialog id="strategy-dialog" aria-labelledby="strategy-title">
+      <h2 id="strategy-title">STRATEGY</h2>
+      <div id="strategy-body"></div>
+      <div class="row-end"><button type="button" id="close-strategy" class="action">CLOSE</button></div>
     </dialog>
     <dialog id="stats-dialog">
       <h2>RECORD</h2>

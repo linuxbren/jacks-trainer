@@ -229,6 +229,20 @@ const S = {
   ),
 };
 
+/** Every clean shape the coach can name, in no particular order. The strategy chart reads this. */
+export const ALL_SHAPES: readonly HoldShape[] = Object.values(S);
+
+/** Looks up a clean shape, or the "with an extra card" variant the coach derives for messy holds. */
+export function shapeById(id: string): HoldShape | undefined {
+  const clean = ALL_SHAPES.find((s) => s.id === id);
+  if (clean) return clean;
+  if (id.endsWith("-extra")) {
+    const base = ALL_SHAPES.find((s) => s.id === id.slice(0, -"-extra".length));
+    if (base) return extraShape(base, 1);
+  }
+  return undefined;
+}
+
 const EXTRA_BLURB: Record<string, string> = {
   "high-pair": "Keep the high pair by itself. Extra cards only get in the way of the three-card draw.",
   "low-pair": "Keep the low pair by itself and draw three cards.",

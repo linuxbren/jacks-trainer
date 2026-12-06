@@ -96,5 +96,19 @@ export {
   type MistakeStat,
   type InitialPick,
 } from "./stats";
+export { ALL_SHAPES, shapeById } from "./classify";
+export {
+  CHART_BETS,
+  buildChart,
+  chartMoves,
+  newTally,
+  tallyDeal,
+  type ChartBet,
+  type ChartEntry,
+  type ChartMove,
+  type ChartOrder,
+  type StrategyChartData,
+  type StrategyTally,
+} from "./strategyChart";
 export { canonicalKey, computeReturns, type ReturnReport } from "./return";
 export { isJacksOrBetter, isHighRank } from "./ranks";
