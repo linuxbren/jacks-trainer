@@ -61,9 +61,10 @@ final class StoreScreenshotTests: XCTestCase {
         capture("03-big-win-count-up")
         app.terminate()
 
-        // 4. STATS with a populated record (180 hands). Capture the top: the tiles and the
-        //    start of the leak table, with no button focused (CLOSE would scroll to the bottom
-        //    and leave a focus ring).
+        // 4. STATS with a populated record (180 hands). Nothing at the bottom edge of the
+        //    dialog may be cut: scroll so "Where you lose value", the leak-table header, and
+        //    the first one or two rows sit fully in view (tiles and even RECORD may leave).
+        //    If that cannot be done, end the shot cleanly above the heading. No button focused.
         app = launch(StoreSeeds.stats)
         waitForCabinet(app)
         let statsBtn = control(app, "STATS")
@@ -79,9 +80,7 @@ final class StoreScreenshotTests: XCTestCase {
         XCTAssertTrue(optimal.waitForExistence(timeout: 5) && optimal.isHittable, "STATS tiles were not on screen.\n\(app.debugDescription)")
         // Tap the heading so no button (RESET STATS / CLOSE) keeps a focus ring.
         if record.isHittable { record.tap() }
-        // Don't leave "Where you lose value" sliced at the bottom of the dialog: show the
-        // heading whole, or leave it below the fold so the shot ends cleanly above it.
-        showHeadingWholeOrHideIt(app, heading: "Where you lose value", footer: "RESET STATS")
+        fitLeakTableInShot(app)
         settle()
         capture("04-stats-record")
         app.terminate()
@@ -141,21 +140,112 @@ final class StoreScreenshotTests: XCTestCase {
         XCTAssertTrue(el.waitForExistence(timeout: 15), "Timed out waiting for \"\(text)\".\n\(app.debugDescription)")
     }
 
-    /// If `heading` is clipped by the dialog footer, swipe until it is fully above `footer`,
-    /// or until it has left the screen (the shot then ends cleanly above it).
-    private func showHeadingWholeOrHideIt(_ app: XCUIApplication, heading: String, footer: String) {
-        let head = labeled(app, exactly: heading)
-        let foot = labeled(app, exactly: footer)
-        guard head.exists else { return }
-        for _ in 0..<8 {
-            if !head.exists { return }
-            let bottom = foot.exists ? foot.frame.minY : app.frame.maxY
-            let f = head.frame
-            if f.height > 1 && f.maxY <= bottom + 0.5 { return }
-            if f.maxY > bottom { app.swipeUp() }
-            else { return }
+    /// Scroll the STATS dialog so nothing is sliced by its bottom edge.
+    ///
+    /// The dialog (`overflow: auto`, max-height min(86dvh, 820px)) clips its own content; the
+    /// RESET STATS / CLOSE row sits at the *end* of that content, so it is not the clip edge
+    /// when we are looking at the top. The on-screen dialog rect is measured from RECORD while
+    /// the dialog is still scrolled to the top, then we drag by the difference in element frames.
+    ///
+    /// Preferred frame: "Where you lose value", the SITUATION…EV LOST header, and the first one
+    /// or two leak-table rows, fully inside the dialog. RECORD and the tiles may scroll off.
+    /// Fallback: the heading is entirely below the fold, so the shot ends on the fine print.
+    private func fitLeakTableInShot(_ app: XCUIApplication) {
+        let record = labeled(app, exactly: "RECORD")
+        let heading = labeled(app, exactly: "Where you lose value")
+        let headerTitles = ["SITUATION", "DEALT", "MISSED", "FIRST MISS", "EV LOST"]
+        // Seed order is ev-lost descending; these are the first two leak-table rows.
+        let firstRows = ["low pair", "4 to a flush"]
+
+        let web = app.webViews.firstMatch
+        let paddingTop: CGFloat = 18
+        let paddingBottom: CGFloat = 16
+        let border: CGFloat = 2
+        let dialogH = min(web.frame.height * 0.86, 820)
+        // Measure the dialog's on-screen box now, while RECORD is at the top of the scroll.
+        let clipTop = (record.exists ? record.frame.minY - paddingTop : web.frame.midY - dialogH / 2) - border
+        let clipBottom = clipTop + dialogH - border
+        let contentTop = clipTop + border + paddingTop
+        let contentBottom = clipBottom - border - paddingBottom
+        let clip = CGRect(x: web.frame.minX, y: contentTop, width: web.frame.width, height: max(1, contentBottom - contentTop))
+
+        func frame(of el: XCUIElement) -> CGRect? {
+            guard el.exists, el.frame.height > 0.5, el.frame.width > 0.5 else { return nil }
+            return el.frame
+        }
+        func union(_ names: [String]) -> CGRect? {
+            var r: CGRect?
+            for name in names {
+                guard let f = frame(of: labeled(app, exactly: name)) else { continue }
+                r = r.map { $0.union(f) } ?? f
+            }
+            return r
+        }
+        func fullyIn(_ f: CGRect, _ clip: CGRect) -> Bool {
+            f.minY >= clip.minY - 0.5 && f.maxY <= clip.maxY + 0.5
+        }
+        /// Intersects the clip, but extends past its bottom edge — i.e. sliced by the dialog.
+        func cutAtBottom(_ f: CGRect, _ clip: CGRect) -> Bool {
+            f.minY < clip.maxY - 1 && f.maxY > clip.maxY + 1 && f.minY >= clip.minY - 1
+        }
+        func drag(dy: CGFloat) {
+            guard abs(dy) >= 1 else { return }
+            // Clamp a single drag so we do not flick past the target; the loop corrects leftovers.
+            let step = max(-clip.height * 0.8, min(clip.height * 0.8, dy))
+            let origin = web.coordinate(withNormalizedOffset: .zero)
+            let start = origin.withOffset(CGVector(dx: clip.midX - web.frame.minX, dy: clip.midY - web.frame.minY))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: step)))
+            // Let the scroll settle so the next frame read is current.
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+
+        // Preferred cluster: heading + header row + the first one or two body rows.
+        for _ in 0..<12 {
+            let headF = frame(of: heading)
+            let headerF = union(headerTitles)
+            let rowF = union(firstRows)
+            var cluster: CGRect? = nil
+            for part in [headF, headerF, rowF] {
+                if let part { cluster = cluster.map { $0.union(part) } ?? part }
+            }
+
+            if let cluster {
+                if fullyIn(cluster, clip) {
+                    let extras = headerTitles + firstRows + ["Where you lose value"]
+                    let sliced = extras.contains { name in
+                        frame(of: labeled(app, exactly: name)).map { cutAtBottom($0, clip) } ?? false
+                    }
+                    if !sliced { return }
+                }
+                // Finger moves up (negative dy) to bring a cluster that sits too low up into view.
+                if cluster.maxY > clip.maxY {
+                    drag(dy: -(cluster.maxY - clip.maxY + 8))
+                    continue
+                }
+                if cluster.minY < clip.minY {
+                    drag(dy: clip.minY - cluster.minY + 8)
+                    continue
+                }
+            } else if !heading.exists {
+                // Still above the heading; bring it on screen.
+                drag(dy: -min(180, clip.height * 0.4))
+                continue
+            }
+            break
+        }
+
+        // Fallback: end cleanly above the heading (it is fully below the fold, nothing sliced).
+        if let headF = frame(of: heading), cutAtBottom(headF, clip) || !fullyIn(headF, clip) && headF.minY < clip.maxY {
+            drag(dy: clip.maxY - headF.minY + 8) // move the heading fully below the fold
+        }
+        if let headF = frame(of: heading), fullyIn(headF, clip) {
+            let headerF = union(headerTitles)
+            if let headerF, cutAtBottom(headerF, clip) {
+                XCTFail("STATS leak-table header is still sliced by the dialog's bottom edge.")
+            }
         }
     }
+
 
     /// The native launch hold covers the cabinet for 2.5s (opacity 0, with a pointer-events-none
     /// spade overlay). Wait until DEAL, DRAW, or "Place your bet" is visible and hittable — which,
