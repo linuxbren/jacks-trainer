@@ -33,7 +33,7 @@ import {
   type Session,
   type TrainerStats,
 } from "../engine";
-import { cardBackSVG, cardFaceSVG, ensureCardSprite, selectedCardBack } from "./cardArt";
+import { cardBackSVG, cardFaceSVG, ensureCardSprite } from "./cardArt";
 import { Sound } from "./sound";
 import { canSkipPayout, meterAfter, payoutLock, payoutPlan, PAYOUT_FAILSAFE_MS, shouldUnlockOnPageshow, shouldUnlockOnVisible } from "./soundPlan";
 import { emptyRecap, recapText, recordRecap, type Recap } from "./recap";
@@ -70,7 +70,6 @@ export function mount(root: HTMLElement): void {
   // Bit i set = card i animates in (and gets its deal sound) the next time the cards are drawn.
   let freshMask = session.phase === "hold" ? 31 : 0;
   const sound = new Sound(loadSoundPref());
-  const backStyle = selectedCardBack(window.location.search);
   // While a win counts up, the meters show these instead of the session totals.
   let shown: { win: number; credit: number } | null = null;
   let payoutTimer: number | null = null;
@@ -576,7 +575,7 @@ export function mount(root: HTMLElement): void {
             slot.style.setProperty("--d", `${(order * DEAL_GAP_S).toFixed(3)}s`);
           }
           slot.dataset.index = String(index);
-          slot.innerHTML = id === null ? backHTML(index, backStyle) : faceHTML(id);
+          slot.innerHTML = id === null ? backHTML(index) : faceHTML(id);
           return slot;
         }),
       );
@@ -895,10 +894,10 @@ function faceHTML(id: CardId): string {
   `;
 }
 
-function backHTML(index: number, style: number): string {
+function backHTML(index: number): string {
   return `
     <span class="tag-row"><span class="tag tag-held">HELD</span><span class="tag tag-best">BEST</span></span>
-    <span class="playing-card back">${cardBackSVG(style, index)}</span>
+    <span class="playing-card back">${cardBackSVG(index)}</span>
   `;
 }
 
