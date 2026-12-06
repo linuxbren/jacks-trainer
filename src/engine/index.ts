@@ -114,3 +114,23 @@ export {
 } from "./strategyChart";
 export { canonicalKey, computeReturns, type ReturnReport } from "./return";
 export { isJacksOrBetter, isHighRank } from "./ranks";
+export {
+  PRACTICE_LIMITS,
+  PRACTICE_MIN_MISSES,
+  PRACTICE_SHARE,
+  PRACTICE_TOP,
+  dealForPractice,
+  emptyPracticeTally,
+  findTargetHand,
+  normalizePracticeTally,
+  pickTarget,
+  practiceReady,
+  practiceTargets,
+  settleHand,
+  totalMisses,
+  type PracticeDeal,
+  type PracticeLimits,
+  type PracticeOutcome,
+  type PracticeTally,
+  type PracticeTarget,
+} from "./practice";

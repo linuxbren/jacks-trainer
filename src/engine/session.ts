@@ -69,10 +69,15 @@ export function setCredits(session: Session, credits: number): Session {
 
 export type DealResult = { ok: true; session: Session } | { ok: false; reason: "credits" | "phase" };
 
-export function deal(session: Session, rng: () => number = randomUnit): DealResult {
+function isFullDeck(order: readonly CardId[]): boolean {
+  return order.length === 52 && new Set(order).size === 52 && order.every((id) => Number.isInteger(id) && id >= 0 && id < 52);
+}
+
+export function deal(session: Session, rng: () => number = randomUnit, deckOrder?: readonly CardId[]): DealResult {
   if (session.phase !== "bet") return { ok: false, reason: "phase" };
   if (session.bet < 1 || session.credits < session.bet) return { ok: false, reason: "credits" };
-  const deck = shuffledDeck(rng);
+  // A caller-supplied order (practice hands) must be a full 52-card deck; anything else is shuffled.
+  const deck = deckOrder && isFullDeck(deckOrder) ? deckOrder.slice() : shuffledDeck(rng);
   return {
     ok: true,
     session: {
