@@ -615,7 +615,9 @@ export function mount(root: HTMLElement): void {
   }
 
   function setMeters(): void {
-    must("#credit").textContent = formatInt(shown ? shown.credit : session.credits);
+    const credit = formatInt(shown ? shown.credit : session.credits);
+    must("#credit").textContent = credit;
+    must("#credit-meter").setAttribute("aria-label", `Credit ${credit}`);
     must("#win").textContent = formatInt(shown ? shown.win : session.lastWin);
   }
 
@@ -981,7 +983,7 @@ function template(): string {
             <div class="coin" title="Denomination: 1 credit" aria-label="Denomination 1">1</div>
             <div class="reading bet"><em>BET</em><span id="bet">1</span></div>
             <div class="reading win" id="win-meter"><em>WIN</em><span id="win">0</span></div>
-            <div class="reading credit"><em>CREDIT</em><span id="credit">0</span></div>
+            <div class="reading credit" id="credit-meter" aria-label="Credit 0"><em>CREDIT</em><span id="credit">0</span></div>
           </div>
         </div>
         <footer class="controls">
@@ -1030,7 +1032,7 @@ function template(): string {
       <div class="sound-row">
         <label><input type="checkbox" id="sound-on" /> <span>Sound effects</span></label>
         <label class="vol"><span>Volume</span> <input type="range" id="sound-vol" min="0" max="100" step="5" aria-label="Volume" /></label>
-        <label id="haptics-row" hidden><input type="checkbox" id="haptics-on" /> <span>Haptics</span></label>
+        <label id="haptics-row" hidden><input type="checkbox" id="haptics-on" aria-label="Haptics" /> <span>Haptics</span></label>
       </div>
       <h3>BANKROLL</h3>
       <div class="stack">

@@ -918,6 +918,24 @@ html.native,
 html.native body {
   overscroll-behavior: none;
   -webkit-text-size-adjust: 100%;
+  /* Solid cabinet blue while .cabinet is hidden, matching the launch screen. */
+  background: var(--cabinet);
+}
+
+/* Hold the cabinet invisible until safe-area insets are applied (native-ready). Web is unchanged. */
+html.native .cabinet {
+  opacity: 0;
+}
+
+html.native.native-ready .cabinet {
+  opacity: 1;
+  transition: opacity 150ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.native.native-ready .cabinet {
+    transition: none;
+  }
 }
 
 html.native * {
