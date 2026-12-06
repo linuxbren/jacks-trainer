@@ -38,6 +38,16 @@ export function freshSave(): SaveData {
   return { session: createSession(), mode: "pause", stats: emptyStats() };
 }
 
+/** The TRAINER pill flips straight between the two modes. */
+export function nextMode(mode: TrainerMode): TrainerMode {
+  return mode === "off" ? "pause" : "off";
+}
+
+/** Short display name: "Off" or "Pause". */
+export function modeName(mode: TrainerMode): string {
+  return mode === "off" ? "Off" : "Pause";
+}
+
 /** Saved 'review' (removed) becomes Pause, which still explains a missed hold. */
 export function normalizeMode(value: unknown): TrainerMode | null {
   if (value === "off" || value === "pause") return value;

@@ -69,18 +69,20 @@ button, input { font-family: inherit; }
 
 .title-block h1 {
   margin: 0;
-  font-size: clamp(26px, 4vw, 42px);
+  font-size: clamp(24px, 4vw, 40px);
   font-weight: 700;
   letter-spacing: 0.08em;
   line-height: 0.95;
+  white-space: nowrap;
   color: var(--gold);
   text-shadow: 0 2px 0 #6a4a08;
 }
 
 .title-block p {
-  margin: 2px 0 0;
-  letter-spacing: 0.28em;
-  font-size: 13px;
+  margin: 3px 0 0;
+  letter-spacing: 0.08em;
+  font-size: 12px;
+  white-space: nowrap;
   font-weight: 600;
   color: #fff4c2;
 }
@@ -100,6 +102,21 @@ button, input { font-family: inherit; }
 }
 
 .ghost:hover, .menu-btn:hover, .pill:hover { background: rgba(255, 229, 102, 0.12); }
+
+/* TRAINER pill: a two-line stack (TRAINER over OFF/PAUSE), about as tall as the title block. */
+.pill {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 4px 11px;
+  letter-spacing: 0.1em;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+.pill .pill-k { font-size: 9px; font-weight: 600; letter-spacing: 0.16em; opacity: 0.85; }
+.pill .pill-v { font-size: 13px; font-weight: 700; }
 
 .pill.mode-off { color: #d5d9e2; border-color: rgba(213, 217, 226, 0.45); }
 .pill.mode-pause { color: #ffd0c8; border-color: #ff6b57; }
@@ -747,15 +764,14 @@ dialog .row-end { display: flex; justify-content: flex-end; gap: 8px; margin-top
       max(8px, env(safe-area-inset-bottom))
       max(8px, env(safe-area-inset-left));
   }
-  .title-block p { letter-spacing: 0.16em; font-size: 11px; }
+  .title-block p { font-size: 11px; }
+  .top-actions { gap: 6px; }
+  .topbar { gap: 8px; padding-bottom: 6px; }
+  .ghost, .menu-btn { padding: 8px 11px; letter-spacing: 0.1em; font-size: 12px; }
   .holds-compare { grid-template-columns: 1fr 1fr; }
   .stat-grid { grid-template-columns: 1fr; }
   .pay-row span { padding-right: 4px; }
   .readout { grid-template-columns: auto 1fr 1fr 1.2fr; }
-}
-
-@media (max-height: 820px) {
-  .title-block h1 { font-size: 28px; }
 }
 
 /*

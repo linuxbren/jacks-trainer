@@ -46,6 +46,8 @@ import {
   writeRecap,
   writeSave,
   writeSoundPref,
+  modeName,
+  nextMode,
   type TrainerMode,
 } from "./storage";
 
@@ -119,7 +121,10 @@ export function mount(root: HTMLElement): void {
   });
   onClick("#menu", () => settings.showModal());
   onClick("#open-stats", () => openStats());
-  onClick("#mode-pill", () => settings.showModal());
+  onClick("#mode-pill", () => {
+    sound.click();
+    setMode(nextMode(mode), true);
+  });
   onClick("#close-settings", () => settings.close());
   onClick("#close-stats", () => statsDialog.close());
   onClick("#add-100", () => addCredits(100));
@@ -159,11 +164,7 @@ export function mount(root: HTMLElement): void {
   settings.addEventListener("change", (event) => {
     const target = event.target;
     if (!(target instanceof HTMLInputElement) || target.name !== "mode") return;
-    if (target.value === "off" || target.value === "pause") {
-      mode = target.value;
-      persist();
-      render();
-    }
+    if (target.value === "off" || target.value === "pause") setMode(target.value, false);
   });
 
   coach.addEventListener("click", (event) => {
@@ -296,6 +297,21 @@ export function mount(root: HTMLElement): void {
       return;
     }
     executeDraw(decision);
+  }
+
+  /** One path for the TRAINER pill and the Menu radios, so they never disagree. */
+  function setMode(next: TrainerMode, announceChange: boolean): void {
+    if (next !== mode) {
+      mode = next;
+      // Turning the trainer off drops a pending Pause warning; the hand just plays on.
+      if (next === "off") {
+        paused = false;
+        warnedMask = null;
+      }
+      persist();
+    }
+    if (announceChange) status = `Trainer: ${modeName(mode)}`;
+    render();
   }
 
   function applyBest(): void {
@@ -443,15 +459,17 @@ export function mount(root: HTMLElement): void {
       // During a payout the bank already includes the win, so DEAL/BET stay enabled.
       dealBtn.disabled = session.credits < session.bet || session.bet < 1;
     } else {
-      const warned = paused && warnedMask === session.holds && analysis !== null;
-      const decision = warned ? reviewDecision(analysis as Analysis, session.holds) : null;
-      dealBtn.textContent = decision && !decision.optimal ? "DRAW ANYWAY" : "DRAW";
+      // Always DRAW. After a Pause warning the same press draws anyway; the trainer panel
+      // carries the explicit DRAW ANYWAY button.
+      dealBtn.textContent = "DRAW";
       dealBtn.disabled = false;
     }
     root.querySelector(".cabinet")?.classList.toggle("is-paying", paying);
     const pill = must("#mode-pill");
-    pill.textContent = mode === "off" ? "TRAINER OFF" : "TRAINER PAUSE";
+    must("#mode-pill .pill-v").textContent = modeName(mode).toUpperCase();
     pill.className = `pill mode-${mode}`;
+    pill.setAttribute("aria-pressed", String(mode === "pause"));
+    pill.setAttribute("aria-label", `Trainer ${modeName(mode)}. Tap to switch.`);
     const modeInput = settings.querySelector<HTMLInputElement>(`input[value="${mode}"]`);
     if (modeInput) modeInput.checked = true;
     renderCards();
@@ -794,11 +812,11 @@ function template(): string {
     <div class="cabinet">
       <header class="topbar">
         <div class="title-block">
-          <h1>JACKS OR BETTER</h1>
-          <p>9/6 FULL PAY</p>
+          <h1>HOLD RIGHT</h1>
+          <p>9/6 Jacks or Better</p>
         </div>
         <div class="top-actions">
-          <button type="button" id="mode-pill" class="pill">TRAINER</button>
+          <button type="button" id="mode-pill" class="pill" aria-pressed="false"><span class="pill-k">TRAINER</span><span class="pill-v">PAUSE</span></button>
           <button type="button" id="open-stats" class="ghost">STATS</button>
           <button type="button" id="menu" class="menu-btn">MENU</button>
         </div>

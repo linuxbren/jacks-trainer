@@ -1,4 +1,4 @@
-# Jacks or Better — 9/6 Trainer
+# Hold Right: Jacks or Better
 
 Full-pay Jacks or Better, drawn like a bar-top machine, with an optimal-play trainer beside it.
 
