@@ -569,11 +569,13 @@ button, input { font-family: inherit; }
 }
 
 .recap.ok { border-left-color: #67d98f; }
+.recap.fixed { border-left-color: var(--gold); }
 .recap.miss { border-left-color: #ff7a66; }
 .recap.none { display: block; border-left-color: transparent; color: #8b95b8; font-size: 13px; }
 
 .recap .mark { font-size: 20px; line-height: 1.1; }
 .recap.ok .mark { color: #8dffb4; }
+.recap.fixed .mark { color: var(--gold); }
 .recap.miss .mark { color: #ffb0a4; }
 
 .recap-text { display: flex; flex-direction: column; min-width: 0; font-size: 13px; line-height: 1.3; color: #dfe6ff; }

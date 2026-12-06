@@ -341,12 +341,13 @@ export function mount(root: HTMLElement): void {
       render();
       return;
     }
+    const firstTry = resolveInitialOptimal(initialPick, decision.optimal);
     stats = recordDecision(stats, {
       wagered,
       playedEv: decision.player.expectedCredits,
       optimalEv: decision.best.expectedCredits,
       optimal: decision.optimal,
-      initialOptimal: resolveInitialOptimal(initialPick, decision.optimal),
+      initialOptimal: firstTry,
       evLost: decision.evGap,
       playedId: decision.player.shape.id,
       playedLabel: decision.player.shape.label,
@@ -356,6 +357,7 @@ export function mount(root: HTMLElement): void {
     });
     recap = recordRecap(recap, {
       optimal: decision.optimal,
+      firstTry,
       evGap: decision.optimal ? 0 : decision.evGap,
       playedLabel: decision.player.shape.label,
       optimalLabel: decision.best.shape.label,
@@ -633,7 +635,7 @@ export function mount(root: HTMLElement): void {
     let last = `<p class="recap none">Play a hand and your recap shows up here.</p>`;
     if (recap.last) {
       const t = recapText(recap.last);
-      last = `<p class="recap ${recap.last.optimal ? "ok" : "miss"}"><span class="mark" aria-hidden="true">${t.mark}</span><span class="recap-text"><strong>Last hand: ${esc(t.title)}</strong><span>${esc(t.detail)}</span></span></p>`;
+      last = `<p class="recap ${t.kind}"><span class="mark" aria-hidden="true">${t.mark}</span><span class="recap-text"><strong>Last hand: ${esc(t.title)}</strong><span>${esc(t.detail)}</span></span></p>`;
     }
     const chip = (value: string, label: string): string => `<li><b>${value}</b><span>${label}</span></li>`;
     const chips = summary.hands

@@ -1,12 +1,22 @@
 /**
- * Last-hand recap and optimal-hold streaks for the idle trainer panel.
+ * Last-hand recap and first-try streaks for the idle trainer panel.
  * Pure data and text only (no DOM), so it is covered by the fast test suite.
- * "Optimal" is the hold that was actually drawn, with equal-EV holds counting as perfect,
- * the same rule the stats use for "optimal".
+ *
+ * A streak counts consecutive first-try optimal holds (equal-EV holds count),
+ * the same rule the stats use for "first try". A Pause correction or Apply
+ * best hold is not a first-try hit, so it resets the streak even when the
+ * drawn hold is optimal.
  */
 
 export interface LastHand {
+  /** The hold that was actually drawn was optimal (equal EV counts). */
   optimal: boolean;
+  /**
+   * The initial pick was optimal. False when the first DRAW was a miss, or
+   * when Apply best hold / a Pause hint chose the hold before any DRAW.
+   * Older saves may omit this; normalizeRecap fills it in from `optimal`.
+   */
+  firstTry: boolean;
   /** Expected credits given up by the drawn hold (0 when optimal). */
   evGap: number;
   playedLabel: string;
@@ -16,9 +26,9 @@ export interface LastHand {
 }
 
 export interface Recap {
-  /** Consecutive optimal holds up to and including the last hand. */
+  /** Consecutive first-try optimal holds up to and including the last hand. */
   streak: number;
-  /** Longest run of optimal holds recorded. */
+  /** Longest run of first-try optimal holds recorded. */
   best: number;
   last: LastHand | null;
 }
@@ -28,7 +38,7 @@ export function emptyRecap(): Recap {
 }
 
 export function recordRecap(recap: Recap, last: LastHand): Recap {
-  const streak = last.optimal ? recap.streak + 1 : 0;
+  const streak = last.firstTry ? recap.streak + 1 : 0;
   return { streak, best: Math.max(recap.best, streak), last };
 }
 
@@ -59,25 +69,37 @@ export function normalizeRecap(value: unknown): Recap {
       optimalLabel !== null &&
       (l.win === null || win !== null)
     ) {
-      last = { optimal: l.optimal, evGap: Math.max(0, l.evGap), playedLabel, optimalLabel, win };
+      // Old saves have no firstTry; treat the drawn hold as the first try.
+      const firstTry = typeof l.firstTry === "boolean" ? l.firstTry : l.optimal;
+      last = { optimal: l.optimal, firstTry, evGap: Math.max(0, l.evGap), playedLabel, optimalLabel, win };
     }
   }
   return { streak, best, last };
 }
 
 export interface RecapText {
-  mark: "✓" | "✗";
+  mark: "✓" | "✗" | "↺";
+  kind: "ok" | "miss" | "fixed";
   /** Short headline, e.g. "Optimal hold". */
   title: string;
-  /** Detail line, e.g. "Two Pair pays 10" or "Played KQ; best was 4 to a flush (−0.42 cr) · No win". */
+  /** Detail line, e.g. "Two Pair pays 10" or "Best hold applied: 4 to a flush · No win". */
   detail: string;
 }
 
 export function recapText(last: LastHand): RecapText {
   const outcome = last.win ?? "No win";
-  if (last.optimal) return { mark: "✓", title: "Optimal hold", detail: outcome };
+  if (last.firstTry) return { mark: "✓", kind: "ok", title: "Optimal hold", detail: outcome };
+  if (last.optimal) {
+    return {
+      mark: "↺",
+      kind: "fixed",
+      title: "Fixed by trainer",
+      detail: `Best hold applied: ${last.optimalLabel} · ${outcome}`,
+    };
+  }
   return {
     mark: "✗",
+    kind: "miss",
     title: "Missed",
     detail: `${capitalize(last.playedLabel)} instead of ${last.optimalLabel}, −${last.evGap.toFixed(2)} cr · ${outcome}`,
   };

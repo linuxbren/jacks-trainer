@@ -3,16 +3,20 @@ import { emptyRecap, normalizeRecap, recapText, recordRecap, type LastHand } fro
 
 const hit = (extra: Partial<LastHand> = {}): LastHand => ({
   optimal: true,
+  firstTry: true,
   evGap: 0,
   playedLabel: "4 to a flush",
   optimalLabel: "4 to a flush",
   win: null,
   ...extra,
 });
-const miss = (extra: Partial<LastHand> = {}): LastHand => hit({ optimal: false, evGap: 0.42, playedLabel: "king, queen", optimalLabel: "4 to a flush", ...extra });
+const miss = (extra: Partial<LastHand> = {}): LastHand =>
+  hit({ optimal: false, firstTry: false, evGap: 0.42, playedLabel: "king, queen", optimalLabel: "4 to a flush", ...extra });
+const fixed = (extra: Partial<LastHand> = {}): LastHand =>
+  hit({ firstTry: false, playedLabel: "king, queen", ...extra });
 
 describe("recap streaks", () => {
-  it("counts consecutive optimal holds and tracks the best run", () => {
+  it("counts consecutive first-try optimal holds and tracks the best run", () => {
     let r = emptyRecap();
     for (let i = 0; i < 3; i++) r = recordRecap(r, hit());
     expect(r).toMatchObject({ streak: 3, best: 3 });
@@ -26,6 +30,17 @@ describe("recap streaks", () => {
     expect(r).toMatchObject({ streak: 4, best: 4 });
   });
 
+  it("resets the streak when a missed first try is fixed by the trainer", () => {
+    let r = emptyRecap();
+    r = recordRecap(r, hit());
+    r = recordRecap(r, hit());
+    expect(r.streak).toBe(2);
+    r = recordRecap(r, fixed({ win: "Two Pair pays 10" }));
+    expect(r).toMatchObject({ streak: 0, best: 2 });
+    expect(r.last?.firstTry).toBe(false);
+    expect(r.last?.optimal).toBe(true);
+  });
+
   it("remembers the last hand", () => {
     const m = miss({ win: "Two Pair pays 10" });
     expect(recordRecap(emptyRecap(), m).last).toEqual(m);
@@ -34,14 +49,30 @@ describe("recap streaks", () => {
 
 describe("recap text", () => {
   it("describes an optimal hand with its payout", () => {
-    expect(recapText(hit({ win: "Two Pair pays 10" }))).toEqual({ mark: "✓", title: "Optimal hold", detail: "Two Pair pays 10" });
+    expect(recapText(hit({ win: "Two Pair pays 10" }))).toEqual({
+      mark: "✓",
+      kind: "ok",
+      title: "Optimal hold",
+      detail: "Two Pair pays 10",
+    });
     expect(recapText(hit()).detail).toBe("No win");
   });
 
   it("describes a miss with the better hold and the EV given up", () => {
     const t = recapText(miss());
     expect(t.mark).toBe("✗");
+    expect(t.kind).toBe("miss");
     expect(t.detail).toBe("King, queen instead of 4 to a flush, −0.42 cr · No win");
+  });
+
+  it("describes a hand that was wrong first and then fixed by the trainer", () => {
+    const t = recapText(fixed({ win: "Two Pair pays 10" }));
+    expect(t).toEqual({
+      mark: "↺",
+      kind: "fixed",
+      title: "Fixed by trainer",
+      detail: "Best hold applied: 4 to a flush · Two Pair pays 10",
+    });
   });
 });
 
@@ -49,6 +80,37 @@ describe("normalizeRecap", () => {
   it("round-trips a valid recap", () => {
     const r = recordRecap(recordRecap(emptyRecap(), hit()), miss({ win: "Jacks or Better pays 5" }));
     expect(normalizeRecap(JSON.parse(JSON.stringify(r)))).toEqual(r);
+  });
+
+  it("loads an old save that has no firstTry field", () => {
+    const oldHit = {
+      streak: 3,
+      best: 5,
+      last: { optimal: true, evGap: 0, playedLabel: "4 to a flush", optimalLabel: "4 to a flush", win: "Two Pair pays 10" },
+    };
+    const loadedHit = normalizeRecap(oldHit);
+    expect(loadedHit).toEqual({
+      streak: 3,
+      best: 5,
+      last: { optimal: true, firstTry: true, evGap: 0, playedLabel: "4 to a flush", optimalLabel: "4 to a flush", win: "Two Pair pays 10" },
+    });
+    expect(recapText(loadedHit.last!).kind).toBe("ok");
+
+    const oldMiss = {
+      streak: 0,
+      best: 2,
+      last: { optimal: false, evGap: 0.42, playedLabel: "king, queen", optimalLabel: "4 to a flush", win: null },
+    };
+    const loadedMiss = normalizeRecap(oldMiss);
+    expect(loadedMiss.last).toEqual({
+      optimal: false,
+      firstTry: false,
+      evGap: 0.42,
+      playedLabel: "king, queen",
+      optimalLabel: "4 to a flush",
+      win: null,
+    });
+    expect(recapText(loadedMiss.last!).kind).toBe("miss");
   });
 
   it("falls back to empty on junk and repairs best < streak", () => {
