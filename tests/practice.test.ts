@@ -24,6 +24,13 @@ import {
 } from "../src/engine";
 import { freshPractice, normalizePractice } from "../src/ui/storage";
 
+/**
+ * Limits for every test that is not about the clock: the time budget can never expire and the
+ * clock never moves, so results depend only on the seed and the try/analysis caps. Only the
+ * fake-clock test below uses a clock that advances.
+ */
+const NO_CLOCK: PracticeLimits = { ...PRACTICE_LIMITS, budgetMs: Infinity, now: () => 0 };
+
 function decision(over: Partial<DecisionRecord> & { optimalId: string }): DecisionRecord {
   return {
     wagered: 1,
@@ -102,7 +109,7 @@ describe("finding a hand for a situation", () => {
   it("returns hands whose exact best hold is the target, at 1 and 5 coins", () => {
     for (const bet of [1, 5]) {
       for (const id of ids) {
-        const found = findTargetHand(id, bet, mulberry32(bet * 31 + id.length));
+        const found = findTargetHand(id, bet, mulberry32(bet * 31 + id.length), NO_CLOCK);
         expect(found.hand, `${id} at ${bet}`).not.toBeNull();
         const hand = found.hand ?? [];
         expect(new Set(hand).size).toBe(5);
@@ -112,22 +119,22 @@ describe("finding a hand for a situation", () => {
   });
 
   it("follows the bet: a royal draw can be the target at 5 coins and not be at 1", () => {
-    const found = findTargetHand("three-royal", 5, mulberry32(5));
+    const found = findTargetHand("three-royal", 5, mulberry32(5), NO_CLOCK);
     expect(found.hand).not.toBeNull();
     expect(analyzeHand(found.hand ?? [], 5).best.shape.id).toBe("three-royal");
   });
 
   it("gives up cleanly on a shape that is never the best hold", () => {
     // Off the strategy chart: nothing to look for, so no time is spent.
-    const found = findTargetHand("one-low", 1, mulberry32(1));
+    const found = findTargetHand("one-low", 1, mulberry32(1), NO_CLOCK);
     expect(found.hand).toBeNull();
     expect(found.tries).toBe(0);
     expect(found.analyses).toBe(0);
-    expect(findTargetHand("not-a-shape", 5, mulberry32(1)).hand).toBeNull();
+    expect(findTargetHand("not-a-shape", 5, mulberry32(1), NO_CLOCK).hand).toBeNull();
   });
 
   it("stops at the analysis cap and the try cap", () => {
-    const base = PRACTICE_LIMITS;
+    const base = NO_CLOCK;
     const noAnalyses: PracticeLimits = { ...base, maxAnalyses: 0 };
     expect(findTargetHand("low-pair", 1, mulberry32(2), noAnalyses)).toMatchObject({ hand: null, analyses: 0 });
     const noTries: PracticeLimits = { ...base, maxTries: 0 };
@@ -150,7 +157,7 @@ describe("dealing practice hands", () => {
   const isDeck = (deck: readonly number[]) => deck.length === 52 && new Set(deck).size === 52;
 
   it("deals a plain random deck when practice has nothing to work from", () => {
-    const d = dealForPractice(emptyStats(), 1, mulberry32(1), PRACTICE_LIMITS, 1);
+    const d = dealForPractice(emptyStats(), 1, mulberry32(1), NO_CLOCK, 1);
     expect(d).toMatchObject({ practice: false, outcome: "not-ready", target: null });
     expect(isDeck(d.deck)).toBe(true);
   });
@@ -160,7 +167,7 @@ describe("dealing practice hands", () => {
     const targets = new Set(practiceTargets(stats).map((t) => t.id));
     const rng = mulberry32(11);
     for (let i = 0; i < 12; i++) {
-      const d = dealForPractice(stats, 1 + (i % 5), rng, PRACTICE_LIMITS, 1);
+      const d = dealForPractice(stats, 1 + (i % 5), rng, NO_CLOCK, 1);
       expect(d.outcome).toBe("hit");
       expect(d.practice).toBe(true);
       expect(isDeck(d.deck)).toBe(true);
@@ -177,7 +184,7 @@ describe("dealing practice hands", () => {
     let hits = 0;
     let randoms = 0;
     for (let i = 0; i < n; i++) {
-      const d = dealForPractice(stats, 1, rng);
+      const d = dealForPractice(stats, 1, rng, NO_CLOCK);
       if (d.practice) hits++;
       else if (d.outcome === "random") randoms++;
       expect(isDeck(d.deck)).toBe(true);
@@ -189,21 +196,21 @@ describe("dealing practice hands", () => {
 
   it("falls back to a random deck when a hand cannot be found in time", () => {
     const stats = sampleStats();
-    const capped: PracticeLimits = { ...PRACTICE_LIMITS, maxAnalyses: 0 };
+    const capped: PracticeLimits = { ...NO_CLOCK, maxAnalyses: 0 };
     const d = dealForPractice(stats, 1, mulberry32(9), capped, 1);
     expect(d).toMatchObject({ practice: false, outcome: "fallback" });
     expect(isDeck(d.deck)).toBe(true);
     expect(d.target).not.toBeNull();
     // A target that can never be best (a stale save, say) falls back at once.
     const stale = withSituation(emptyStats(), "one-low", 5);
-    const s = dealForPractice(stale, 1, mulberry32(9), PRACTICE_LIMITS, 1);
+    const s = dealForPractice(stale, 1, mulberry32(9), NO_CLOCK, 1);
     expect(s).toMatchObject({ practice: false, outcome: "fallback", tries: 0 });
     expect(isDeck(s.deck)).toBe(true);
   });
 
   it("feeds the deal: a supplied deck order is dealt as given, and a broken one is ignored", () => {
     const stats = sampleStats();
-    const d = dealForPractice(stats, 1, mulberry32(21), PRACTICE_LIMITS, 1);
+    const d = dealForPractice(stats, 1, mulberry32(21), NO_CLOCK, 1);
     const dealt = deal(createSession(), undefined, d.deck);
     expect(dealt.ok).toBe(true);
     if (dealt.ok) {
