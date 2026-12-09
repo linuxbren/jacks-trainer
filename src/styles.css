@@ -26,6 +26,8 @@ html, body {
   margin: 0;
   height: 100%;
   overflow: hidden;
+  /* No double-tap zoom, together with the viewport maximum-scale=1 / user-scalable=no. */
+  touch-action: manipulation;
   background:
     radial-gradient(1200px 600px at 50% -10%, #16356f 0%, transparent 55%),
     var(--cabinet-deep);
@@ -34,6 +36,11 @@ html, body {
 }
 
 button, input { font-family: inherit; }
+
+/* Double-tap on a button or card is two taps, not a zoom. */
+button, input, select, textarea, label, a, .card-slot, [data-hold] {
+  touch-action: manipulation;
+}
 
 #app { min-height: 100dvh; }
 
@@ -683,9 +690,22 @@ dialog {
   color: #f6edd4;
   border-radius: 14px;
   width: min(640px, calc(100vw - 24px));
-  max-height: min(86dvh, 820px);
+  /*
+   * Tall windows (Menu, RECORD, STRATEGY) leave a bottom gap of about two finger-widths
+   * (92px) plus the home-indicator inset, so the backdrop is easy to see and tap to close.
+   * The dialog is centered in the space between a small top gap (at least the status-bar /
+   * Dynamic Island inset) and that bottom gap, so it sits a little above center when it is
+   * tall and keeps as much of its content as before. A short window (SEE PAYS) is only
+   * nudged up slightly.
+   */
+  --dialog-top-gap: max(12px, env(safe-area-inset-top));
+  --dialog-bottom-gap: calc(92px + env(safe-area-inset-bottom));
+  inset: var(--dialog-top-gap) 0 var(--dialog-bottom-gap) 0;
+  margin: auto;
+  max-height: min(86dvh, 820px, calc(100dvh - var(--dialog-top-gap) - var(--dialog-bottom-gap)));
   overflow: auto;
   padding: 18px 18px 16px;
+  touch-action: manipulation;
 }
 
 dialog::backdrop { background: rgba(0, 0, 0, 0.62); }

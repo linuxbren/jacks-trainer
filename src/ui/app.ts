@@ -203,6 +203,9 @@ export function mount(root: HTMLElement): void {
     renderStats();
   });
 
+  paysDialog.addEventListener("click", (event) => {
+    if (event.target === paysDialog) paysDialog.close();
+  });
   settings.addEventListener("click", (event) => {
     if (event.target === settings) settings.close();
   });
