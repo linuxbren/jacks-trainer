@@ -38,11 +38,14 @@ describe("bottom gap on tall windows (Brenden, Dec 9)", () => {
     expect(css).toContain("calc(100dvh - var(--dialog-top-gap) - var(--dialog-bottom-gap))");
   });
 
-  it("closes every dialog on a backdrop tap, SEE PAYS included", () => {
+  it("routes every dialog's click through the shared backdrop helper, SEE PAYS included", () => {
     const app = read("../src/ui/app.ts");
+    expect(app).toContain('import { closeDialogOnBackdropTap } from "./dialogBackdrop";');
     for (const d of ["paysDialog", "settings", "statsDialog", "strategyDialog"]) {
       expect(app).toContain(`${d}.addEventListener("click", (event) => {`);
-      expect(app).toMatch(new RegExp(`if \\((?:event\\.)?target === ${d}\\) \\{?\\s*${d}\\.close\\(\\)`));
+      expect(app).toMatch(new RegExp(`closeDialogOnBackdropTap\\(${d}, event\\)`));
     }
+    // No dialog closes just because the click target is the dialog itself (that includes its padding).
+    expect(app).not.toMatch(/target === (paysDialog|settings|statsDialog|strategyDialog)\) \{?\s*\1\.close/);
   });
 });

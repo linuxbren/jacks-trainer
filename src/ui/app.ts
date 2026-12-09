@@ -48,6 +48,7 @@ import { canSkipPayout, meterAfter, payoutLock, payoutPlan, PAYOUT_FAILSAFE_MS, 
 import { emptyRecap, recapText, recordRecap, type Recap } from "./recap";
 import { holdPrompt, isTouchDevice } from "./touch";
 import { holdCardsHTML, ruleHTML } from "./cardMarks";
+import { closeDialogOnBackdropTap } from "./dialogBackdrop";
 import {
   freshSave,
   loadRecap,
@@ -144,8 +145,7 @@ export function mount(root: HTMLElement): void {
   onClick("#close-strategy", () => strategyDialog.close());
   strategyDialog.addEventListener("click", (event) => {
     const target = event.target;
-    if (target === strategyDialog) {
-      strategyDialog.close();
+    if (closeDialogOnBackdropTap(strategyDialog, event)) {
       return;
     }
     const tab = target instanceof HTMLElement ? target.closest<HTMLElement>(".sc-tab") : null;
@@ -204,13 +204,13 @@ export function mount(root: HTMLElement): void {
   });
 
   paysDialog.addEventListener("click", (event) => {
-    if (event.target === paysDialog) paysDialog.close();
+    closeDialogOnBackdropTap(paysDialog, event);
   });
   settings.addEventListener("click", (event) => {
-    if (event.target === settings) settings.close();
+    closeDialogOnBackdropTap(settings, event);
   });
   statsDialog.addEventListener("click", (event) => {
-    if (event.target === statsDialog) statsDialog.close();
+    closeDialogOnBackdropTap(statsDialog, event);
   });
   settings.addEventListener("change", (event) => {
     const target = event.target;
