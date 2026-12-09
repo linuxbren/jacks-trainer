@@ -35,11 +35,25 @@ describe("backdrop tap closes a dialog only outside its border box", () => {
 
   it("a padding tap keeps the dialog open; an outside tap closes it", () => {
     const padding = fakeDialog();
-    expect(closeDialogOnBackdropTap(padding, { clientX: 12 + 9, clientY: 300 })).toBe(false);
+    expect(closeDialogOnBackdropTap(padding, { target: padding, clientX: 12 + 9, clientY: 300 })).toBe(false);
     expect(padding.closed).toBe(0);
 
     const outside = fakeDialog();
-    expect(closeDialogOnBackdropTap(outside, { clientX: 187, clientY: 620 })).toBe(true);
+    expect(closeDialogOnBackdropTap(outside, { target: outside, clientX: 187, clientY: 620 })).toBe(true);
     expect(outside.closed).toBe(1);
+  });
+
+  it("a keyboard/assistive click on a child at (0, 0) keeps the dialog open", () => {
+    const dialog = fakeDialog();
+    const button = { id: "add-100" };
+    expect(isOutsideRect(RECT, 0, 0)).toBe(true); // (0, 0) is outside the rect...
+    expect(closeDialogOnBackdropTap(dialog, { target: button, clientX: 0, clientY: 0 })).toBe(false); // ...but the target is the button
+    expect(dialog.closed).toBe(0);
+  });
+
+  it("a backdrop tap (target is the dialog, point outside) closes it", () => {
+    const dialog = fakeDialog();
+    expect(closeDialogOnBackdropTap(dialog, { target: dialog, clientX: 187, clientY: 40 })).toBe(true);
+    expect(dialog.closed).toBe(1);
   });
 });
