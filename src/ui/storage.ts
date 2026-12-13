@@ -15,21 +15,30 @@ export type TrainerMode = "off" | "pause";
 
 const KEY = "jacks-trainer.v1";
 
-/** "Practice my misses": the Menu switch, the separate tally, and whether the open hand is a practice hand. */
+/** Weak-spot practice: the Menu switch, the separate tally, and whether the open hand is a practice hand. */
 export interface PracticeSave {
   on: boolean;
+  /**
+   * True only once the player has flipped the switch themselves. Until then the saved `on` is
+   * just whatever the app wrote, so the default (on) applies; after that their `on` is kept.
+   * Older saves always wrote `on: false` without this field, which is why the default needs it.
+   */
+  chosen: boolean;
   /** The hand on the table was dealt from a most-missed situation, so it is scored into `tally` only. */
   hand: boolean;
   tally: PracticeTally;
 }
 
 export function freshPractice(): PracticeSave {
-  return { on: false, hand: false, tally: emptyPracticeTally() };
+  return { on: true, chosen: false, hand: false, tally: emptyPracticeTally() };
 }
 
 export function normalizePractice(value: unknown): PracticeSave {
   const p = (value ?? {}) as Partial<PracticeSave>;
-  return { on: p.on === true, hand: p.hand === true, tally: normalizePracticeTally(p.tally) };
+  // The player's own choice is kept; anything else (a fresh save, or an older save whose `on` was
+  // only the old default of off) gets the default, which is on.
+  const chosen = p.chosen === true;
+  return { on: chosen ? p.on !== false : true, chosen, hand: p.hand === true, tally: normalizePracticeTally(p.tally) };
 }
 
 export interface SaveData {

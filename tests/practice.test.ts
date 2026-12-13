@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import * as engine from "../src/engine";
 import {
   PRACTICE_LIMITS,
-  PRACTICE_MIN_MISSES,
+  PRACTICE_RAMP,
   PRACTICE_TOP,
   analyzeHand,
   createSession,
@@ -11,9 +13,10 @@ import {
   emptyStats,
   findTargetHand,
   mulberry32,
+  shuffledDeck,
   normalizePracticeTally,
   pickTarget,
-  practiceReady,
+  practiceShare,
   practiceTargets,
   recordDecision,
   settleHand,
@@ -22,7 +25,17 @@ import {
   type PracticeLimits,
   type TrainerStats,
 } from "../src/engine";
-import { freshPractice, normalizePractice } from "../src/ui/storage";
+import { freshPractice, freshSave, normalizePractice } from "../src/ui/storage";
+import {
+  PRACTICE_BADGE,
+  PRACTICE_BADGE_HAND,
+  PRACTICE_LABEL,
+  PRACTICE_LINE,
+  PRACTICE_NOTE_NO_MISSES,
+  PRACTICE_RECORD_LINE,
+  PRACTICE_STATUS_OFF,
+  PRACTICE_STATUS_ON,
+} from "../src/ui/practiceCopy";
 
 /**
  * Limits for every test that is not about the clock: the time budget can never expire and the
@@ -59,16 +72,18 @@ const sampleStats = (): TrainerStats =>
   withSituation(withSituation(withSituation(emptyStats(), "four-flush", 6, 4), "low-pair", 2, 30), "three-royal", 3);
 
 describe("target selection", () => {
-  it("needs a few recorded misses and does nothing without them", () => {
+  it("does nothing without a recorded miss, and needs no minimum once there is one", () => {
     expect(totalMisses(emptyStats())).toBe(0);
-    expect(practiceReady(emptyStats())).toBe(false);
+    expect(practiceTargets(emptyStats())).toEqual([]);
     expect(pickTarget(emptyStats(), mulberry32(1))).toBeNull();
     // Hands played right are not misses.
-    expect(practiceReady(withSituation(emptyStats(), "low-pair", 0, 40))).toBe(false);
-    expect(practiceReady(withSituation(emptyStats(), "low-pair", PRACTICE_MIN_MISSES - 1))).toBe(false);
-    expect(practiceReady(withSituation(emptyStats(), "low-pair", PRACTICE_MIN_MISSES))).toBe(true);
-    // Misses spread across situations add up.
-    expect(practiceReady(withSituation(withSituation(emptyStats(), "low-pair", 1), "four-flush", 2))).toBe(true);
+    expect(practiceTargets(withSituation(emptyStats(), "low-pair", 0, 40))).toEqual([]);
+    // A single miss is already something to work from: there is no three-miss lock any more.
+    const one = withSituation(emptyStats(), "low-pair", 1);
+    expect(pickTarget(one, mulberry32(1))?.id).toBe("low-pair");
+    expect(practiceShare(one)).toBeGreaterThan(0);
+    expect("PRACTICE_MIN_MISSES" in engine).toBe(false);
+    expect("practiceReady" in engine).toBe(false);
   });
 
   it("lists the most-missed situations first, by misses, not by how often they were dealt", () => {
@@ -100,6 +115,26 @@ describe("target selection", () => {
     expect((count["four-flush"] ?? 0) / n).toBeCloseTo(6 / 11, 1);
     expect((count["three-royal"] ?? 0) / n).toBeCloseTo(3 / 11, 1);
     expect((count["low-pair"] ?? 0) / n).toBeCloseTo(2 / 11, 1);
+  });
+});
+
+describe("how many deals are weak-spot hands", () => {
+  it("is zero with no misses and ramps in a straight line to a cap of about a quarter", () => {
+    expect(PRACTICE_RAMP.maxShare).toBeGreaterThanOrEqual(0.2);
+    expect(PRACTICE_RAMP.maxShare).toBeLessThanOrEqual(0.25);
+    expect(practiceShare(emptyStats())).toBe(0);
+    expect(practiceShare(withSituation(emptyStats(), "low-pair", 0, 50))).toBe(0);
+    let last = 0;
+    for (let misses = 1; misses <= PRACTICE_RAMP.rampMisses; misses++) {
+      const share = practiceShare(withSituation(emptyStats(), "low-pair", misses));
+      expect(share).toBeCloseTo((PRACTICE_RAMP.maxShare * misses) / PRACTICE_RAMP.rampMisses, 9);
+      expect(share).toBeGreaterThan(last);
+      last = share;
+    }
+    expect(last).toBeCloseTo(PRACTICE_RAMP.maxShare, 9);
+    // Past the ramp it stays at the cap, however many misses pile up.
+    expect(practiceShare(withSituation(emptyStats(), "low-pair", 500))).toBeCloseTo(PRACTICE_RAMP.maxShare, 9);
+    expect(practiceShare(sampleStats())).toBeCloseTo(PRACTICE_RAMP.maxShare, 9); // 11 misses, past the ramp
   });
 });
 
@@ -156,10 +191,25 @@ describe("finding a hand for a situation", () => {
 describe("dealing practice hands", () => {
   const isDeck = (deck: readonly number[]) => deck.length === 52 && new Set(deck).size === 52;
 
-  it("deals a plain random deck when practice has nothing to work from", () => {
+  it("deals a plain random deck when there are no misses, even if a weak-spot deal is forced", () => {
     const d = dealForPractice(emptyStats(), 1, mulberry32(1), NO_CLOCK, 1);
-    expect(d).toMatchObject({ practice: false, outcome: "not-ready", target: null });
+    expect(d).toMatchObject({ practice: false, outcome: "no-misses", target: null, tries: 0, analyses: 0 });
     expect(isDeck(d.deck)).toBe(true);
+  });
+
+  it("deals every hand at random from zero hands played: no weak-spot hand, no search, same deck as a plain shuffle", () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const d = dealForPractice(emptyStats(), 1 + (seed % 5), mulberry32(seed), NO_CLOCK);
+      expect(d).toMatchObject({ practice: false, outcome: "no-misses", tries: 0, analyses: 0 });
+      expect(isDeck(d.deck)).toBe(true);
+      // Exactly the deck a plain shuffle with the same random numbers gives.
+      expect(d.deck).toEqual(shuffledDeck(mulberry32(seed)));
+    }
+  });
+
+  it("keeps the whole ramp in one constant", () => {
+    expect(PRACTICE_RAMP).toEqual({ maxShare: 0.25, rampMisses: 10 });
+    expect(practiceShare(emptyStats())).toBe(0);
   });
 
   it("deals a hand from a missed situation, with the rest of the deck behind it", () => {
@@ -177,10 +227,11 @@ describe("dealing practice hands", () => {
     }
   });
 
-  it("makes about half of the deals practice hands and leaves the rest random", () => {
+  it("makes about a quarter of the deals weak-spot hands once the ramp is full, and leaves the rest random", () => {
     const stats = sampleStats();
+    expect(totalMisses(stats)).toBeGreaterThanOrEqual(PRACTICE_RAMP.rampMisses);
     const rng = mulberry32(2026);
-    const n = 240;
+    const n = 600;
     let hits = 0;
     let randoms = 0;
     for (let i = 0; i < n; i++) {
@@ -189,9 +240,23 @@ describe("dealing practice hands", () => {
       else if (d.outcome === "random") randoms++;
       expect(isDeck(d.deck)).toBe(true);
     }
-    expect(hits / n).toBeGreaterThan(0.4);
-    expect(hits / n).toBeLessThan(0.6);
+    expect(hits / n).toBeGreaterThan(PRACTICE_RAMP.maxShare - 0.05);
+    expect(hits / n).toBeLessThan(PRACTICE_RAMP.maxShare + 0.05);
+    // Never the old half, and the rest is plain random.
+    expect(hits / n).toBeLessThan(0.35);
     expect(hits + randoms).toBe(n);
+  });
+
+  it("sneaks in fewer weak-spot hands while there are only a few misses", () => {
+    const few = withSituation(emptyStats(), "four-flush", 2);
+    const rng = mulberry32(77);
+    const n = 1000;
+    let hits = 0;
+    for (let i = 0; i < n; i++) if (dealForPractice(few, 1, rng, NO_CLOCK).practice) hits++;
+    const expected = practiceShare(few);
+    expect(expected).toBeCloseTo((PRACTICE_RAMP.maxShare * 2) / PRACTICE_RAMP.rampMisses, 9);
+    expect(Math.abs(hits / n - expected)).toBeLessThan(0.035);
+    expect(hits / n).toBeLessThan(PRACTICE_RAMP.maxShare - 0.05);
   });
 
   it("falls back to a random deck when a hand cannot be found in time", () => {
@@ -275,14 +340,70 @@ describe("practice stays out of the main stats", () => {
   });
 });
 
+describe("playing with weak-spot practice on from the first hand", () => {
+  it("keeps every ordinary hand in the main stats, every weak-spot hand in the tally, and loses none", () => {
+    let stats = emptyStats();
+    let tally = emptyPracticeTally();
+    const rng = mulberry32(31337);
+    const n = 300;
+    let early = 0;
+    let weakSpotDeals = 0;
+    for (let i = 0; i < n; i++) {
+      const bet = 1 + (i % 5);
+      const d = dealForPractice(stats, bet, rng, NO_CLOCK);
+      // The very first deal has no misses behind it, so it is plain random and counts in the main stats.
+      if (i === 0) expect(d).toMatchObject({ practice: false, outcome: "no-misses" });
+      if (totalMisses(stats) === 0) early++;
+      if (d.practice) weakSpotDeals++;
+      const best = analyzeHand(d.deck.slice(0, 5), bet).best.shape;
+      const miss = rng() < 0.35;
+      const settled = settleHand(
+        stats,
+        tally,
+        d.practice,
+        decision({ optimalId: best.id, wagered: bet, optimal: !miss, initialOptimal: !miss, evLost: miss ? 0.4 : 0, playedId: miss ? "one-high" : best.id }),
+      );
+      stats = settled.stats;
+      tally = settled.tally;
+    }
+    expect(early).toBeGreaterThan(0);
+    expect(stats.hands + tally.hands).toBe(n);
+    expect(tally.hands).toBe(weakSpotDeals);
+    // Roughly the capped share, a little less because the ramp starts at zero.
+    expect(tally.hands / n).toBeGreaterThan(0.1);
+    expect(tally.hands / n).toBeLessThan(PRACTICE_RAMP.maxShare + 0.05);
+    expect(stats.hands).toBeGreaterThan(n * 0.7);
+  });
+});
+
 describe("saved practice state", () => {
-  it("defaults to off with an empty tally", () => {
+  it("is on by default from the first hand, with an empty tally", () => {
     expect(normalizePractice(undefined)).toEqual(freshPractice());
-    expect(freshPractice()).toEqual({ on: false, hand: false, tally: emptyPracticeTally() });
+    expect(freshPractice()).toEqual({ on: true, chosen: false, hand: false, tally: emptyPracticeTally() });
+    const fresh = freshSave();
+    expect(fresh.practice.on).toBe(true);
+    expect(fresh.stats.hands).toBe(0);
+    // No recorded misses yet, and it is already on and dealing plain random hands.
+    expect(practiceShare(fresh.stats)).toBe(0);
+  });
+
+  it("loads an older save's `on: false` (no `chosen`) as on, because the app wrote it, not the player", () => {
+    expect(normalizePractice({ on: false })).toMatchObject({ on: true, chosen: false });
+    expect(normalizePractice({ on: false, hand: false, tally: emptyPracticeTally() })).toMatchObject({ on: true, chosen: false });
+    expect(normalizePractice({ on: true })).toMatchObject({ on: true, chosen: false });
+    expect(normalizePractice({})).toMatchObject({ on: true, chosen: false });
+    expect(normalizePractice(null)).toMatchObject({ on: true, chosen: false });
+  });
+
+  it("keeps the switch exactly as the player left it once `chosen` is set", () => {
+    expect(normalizePractice({ on: false, chosen: true })).toMatchObject({ on: false, chosen: true });
+    expect(normalizePractice({ on: true, chosen: true })).toMatchObject({ on: true, chosen: true });
+    // `chosen` only counts when it is literally true.
+    expect(normalizePractice({ on: false, chosen: "yes" })).toMatchObject({ on: true, chosen: false });
   });
 
   it("keeps good saves and repairs bad ones", () => {
-    const saved = { on: true, hand: true, tally: { hands: 5, optimalHands: 3, initialHands: 5, initialOptimalHands: 2, evLostPerCoin: 0.75 } };
+    const saved = { on: true, chosen: true, hand: true, tally: { hands: 5, optimalHands: 3, initialHands: 5, initialOptimalHands: 2, evLostPerCoin: 0.75 } };
     expect(normalizePractice(saved)).toEqual(saved);
     expect(normalizePractice({ on: "yes", hand: 1, tally: { hands: -4, optimalHands: 9, initialHands: "x" } })).toEqual(freshPractice());
     expect(normalizePracticeTally({ hands: 2, optimalHands: 9, initialHands: 9, initialOptimalHands: 9, evLostPerCoin: -1 })).toEqual({
@@ -292,5 +413,48 @@ describe("saved practice state", () => {
       initialOptimalHands: 2,
       evLostPerCoin: 0,
     });
+  });
+});
+
+describe("weak-spot wording and wiring", () => {
+  const app = readFileSync(new URL("../src/ui/app.ts", import.meta.url), "utf8");
+  const copy = [PRACTICE_RECORD_LINE, PRACTICE_LABEL, PRACTICE_LINE, PRACTICE_NOTE_NO_MISSES, PRACTICE_BADGE, PRACTICE_BADGE_HAND, PRACTICE_STATUS_ON, PRACTICE_STATUS_OFF];
+
+  it("says nothing about a fixed half, a percentage or a miss threshold", () => {
+    for (const text of copy) {
+      expect(text).not.toMatch(/half|\d|%|percent|minimum|needs|at least|three|a few misses/i);
+    }
+    expect(PRACTICE_LABEL).toBe("Mix in my weak spots");
+    expect(PRACTICE_LINE).toContain("mostly random");
+    // The stats promise matches what settleHand does: weak-spot hands are scored on their own.
+    expect(PRACTICE_LINE).toContain("scored on their own");
+  });
+
+  it("no longer carries the old label, the old line or the three-miss lock", () => {
+    expect(app).not.toContain("Practice my misses");
+    expect(app).not.toContain("About half your deals");
+    expect(app).not.toMatch(/PRACTICE_MIN_MISSES|practiceReady|practiceDenied|Practice needs/);
+    expect(app).toContain("${PRACTICE_LABEL}");
+    expect(app).toContain("${PRACTICE_LINE}");
+  });
+
+  it("marks the switch as chosen only when the player flips it, and resets to the default (on, not chosen)", () => {
+    const fn = app.slice(app.indexOf("function setPractice"), app.indexOf("/** Practice timings"));
+    expect(fn).toContain("practice = { ...practice, on, chosen: true }");
+    // Nothing else in the app sets `chosen`.
+    expect(app.match(/chosen: true/g)).toHaveLength(1);
+    expect(app).toContain("practice = { ...fresh.practice, hand: practice.hand }");
+    expect(app).not.toMatch(/practice = \{ on: (false|practice\.on)/);
+  });
+
+  it("puts one plain line on the RECORD window saying weak-spot hands never count in it", () => {
+    expect(PRACTICE_RECORD_LINE).toBe("Weak-spot hands are scored on their own, so they never count in this record.");
+    expect(app).toContain("${PRACTICE_RECORD_LINE}");
+    expect(app).not.toContain("These are kept apart");
+  });
+
+  it("lets the switch be turned on at any time", () => {
+    const fn = app.slice(app.indexOf("function setPractice"), app.indexOf("/** Practice timings"));
+    expect(fn).not.toMatch(/return;|Denied|Ready/);
   });
 });

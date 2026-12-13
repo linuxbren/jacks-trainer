@@ -6,17 +6,25 @@ import { evLostCreditsToPerCoin, recordDecision, type DecisionRecord, type Train
 import type { CardId } from "./types";
 
 /**
- * "Practice my misses": about half the deals come from the situations the player misses most.
+ * Weak-spot practice ("Mix in my weak spots", on by default): deals stay mostly random, and now and
+ * then one starts from a situation the player misses most.
  *
- * A situation is the shape of the best hold, the same id the STATS leak table uses. Practice
+ * With no recorded misses every deal is an ordinary random one. As misses are recorded the chance
+ * that a deal tries to be a weak-spot hand ramps up smoothly to a cap of about a quarter of deals.
+ *
+ * A situation is the shape of the best hold, the same id the STATS leak table uses. Weak-spot
  * hands are scored into their own tally and never reach `TrainerStats`, so % optimal, return and
- * the leak table stay a record of ordinary random deals.
+ * the leak table stay a record of ordinary random deals. That matters more with practice on by
+ * default: the weak-spot hands are picked from the shapes the player misses, so counting them in
+ * the main figures would drag those figures below what random deals really produce.
  */
 
-/** Recorded misses needed before practice has anything to work from. */
-export const PRACTICE_MIN_MISSES = 3;
-/** Chance that a deal tries to be a practice hand. */
-export const PRACTICE_SHARE = 0.5;
+/**
+ * The whole ramp in one place: the share of deals that try to be weak-spot hands is 0 with no
+ * recorded misses and rises in a straight line to `maxShare` (about one deal in four) once
+ * `rampMisses` misses are on record, and stays there.
+ */
+export const PRACTICE_RAMP = { maxShare: 0.25, rampMisses: 10 } as const;
 /** Only the worst few situations are drilled, so the practice stays focused. */
 export const PRACTICE_TOP = 5;
 
@@ -71,9 +79,13 @@ export function totalMisses(stats: TrainerStats): number {
   return n;
 }
 
-/** Practice needs a few recorded misses; before that the toggle explains and stays off. */
-export function practiceReady(stats: TrainerStats): boolean {
-  return totalMisses(stats) >= PRACTICE_MIN_MISSES && practiceTargets(stats).length > 0;
+/**
+ * Chance that the next deal tries to be a weak-spot hand: 0 with no recorded misses (clean random
+ * deals), then rising in a straight line with the number of misses until it reaches the cap.
+ */
+export function practiceShare(stats: TrainerStats): number {
+  if (practiceTargets(stats).length === 0) return 0;
+  return PRACTICE_RAMP.maxShare * Math.min(1, totalMisses(stats) / PRACTICE_RAMP.rampMisses);
 }
 
 /** One target, picked in proportion to how often the player missed it. */
@@ -114,8 +126,8 @@ export type PracticeOutcome =
   | "hit"
   /** The coin flip chose an ordinary deal. */
   | "random"
-  /** Practice is not ready (too few misses). */
-  | "not-ready"
+  /** No misses are recorded yet, so there is nothing to work from and the deal is plain random. */
+  | "no-misses"
   /** The caps or the time budget ran out, so the deal is a plain random one. */
   | "fallback";
 
@@ -254,16 +266,17 @@ export function findTargetHand(
 }
 
 /**
- * The deck for the next deal. With practice on and enough recorded misses, about half of the
- * deals try to start from a most-missed situation; every other deal, and any that cannot find
- * one in time, is an ordinary shuffled deck.
+ * The deck for the next deal. With misses on record, a share of the deals (see `practiceShare`:
+ * none at first, up to about a quarter) try to start from a most-missed situation; every other
+ * deal, and any that cannot find one in time, is an ordinary shuffled deck. `share` overrides
+ * the curve (tests use it to force or forbid a weak-spot deal).
  */
 export function dealForPractice(
   stats: TrainerStats,
   bet: number,
   rng: () => number = randomUnit,
   limits: PracticeLimits = PRACTICE_LIMITS,
-  share: number = PRACTICE_SHARE,
+  share: number = practiceShare(stats),
 ): PracticeDeal {
   const start = limits.now();
   const finish = (deck: CardId[], practice: boolean, outcome: PracticeOutcome, target: PracticeTarget | null, tries: number, analyses: number): PracticeDeal => ({
@@ -275,10 +288,10 @@ export function dealForPractice(
     analyses,
     ms: limits.now() - start,
   });
-  if (!practiceReady(stats)) return finish(shuffledDeck(rng), false, "not-ready", null, 0, 0);
+  if (practiceTargets(stats).length === 0) return finish(shuffledDeck(rng), false, "no-misses", null, 0, 0);
   if (rng() >= share) return finish(shuffledDeck(rng), false, "random", null, 0, 0);
   const target = pickTarget(stats, rng);
-  if (!target) return finish(shuffledDeck(rng), false, "not-ready", null, 0, 0);
+  if (!target) return finish(shuffledDeck(rng), false, "no-misses", null, 0, 0);
   const found = findTargetHand(target.id, bet, rng, limits);
   if (!found.hand) return finish(shuffledDeck(rng), false, "fallback", target, found.tries, found.analyses);
   const inHand = new Set(found.hand);
@@ -292,7 +305,7 @@ export interface SettledHands {
 }
 
 /**
- * Scores a finished hand. A practice hand goes to the practice tally only; an ordinary hand goes
+ * Scores a finished hand. A weak-spot (practice) hand goes to the practice tally only; an ordinary hand goes
  * to the main stats only. Nothing is shared, which keeps the main figures unbiased.
  */
 export function settleHand(stats: TrainerStats, tally: PracticeTally, practice: boolean, d: DecisionRecord): SettledHands {

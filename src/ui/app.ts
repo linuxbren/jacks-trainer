@@ -7,7 +7,6 @@ import {
   analyzeHand,
   betMax,
   betOne,
-  PRACTICE_MIN_MISSES,
   deal,
   dealForPractice,
   draw,
@@ -21,7 +20,6 @@ import {
   captureInitialPick,
   emptyInitialPick,
   markTrainerChose,
-  practiceReady,
   resolveInitialOptimal,
   reviewDecision,
   settleHand,
@@ -47,6 +45,16 @@ import { Sound } from "./sound";
 import { canSkipPayout, meterAfter, payoutLock, payoutPlan, PAYOUT_FAILSAFE_MS, shouldUnlockOnPageshow, shouldUnlockOnVisible } from "./soundPlan";
 import { emptyRecap, recapText, recordRecap, type Recap } from "./recap";
 import { holdPrompt, isTouchDevice } from "./touch";
+import {
+  PRACTICE_BADGE,
+  PRACTICE_BADGE_HAND,
+  PRACTICE_LABEL,
+  PRACTICE_LINE,
+  PRACTICE_NOTE_NO_MISSES,
+  PRACTICE_RECORD_LINE,
+  PRACTICE_STATUS_OFF,
+  PRACTICE_STATUS_ON,
+} from "./practiceCopy";
 import { holdCardsHTML, ruleHTML } from "./cardMarks";
 import {
   freshSave,
@@ -72,10 +80,8 @@ export function mount(root: HTMLElement): void {
   let session: Session = saved.session;
   let mode: TrainerMode = saved.mode;
   let stats: TrainerStats = saved.stats;
-  // "Practice my misses": the switch, the separate tally, and whether the open hand is a practice hand.
+  // Weak-spot practice (on by default): the switch, the separate tally, and whether the open hand is a practice hand.
   let practice = saved.practice;
-  // Set when the switch was tapped without enough recorded misses, so the Menu can say why.
-  let practiceDenied = false;
   let recap: Recap = loadRecap();
   // Last markup written into the trainer panel, and last text sent to the screen-reader live region.
   let coachHtml = "";
@@ -195,12 +201,14 @@ export function mount(root: HTMLElement): void {
     confirmReset = false;
     const fresh = freshSave();
     stats = fresh.stats;
-    // The record is gone, so there are no misses to practice; the tally goes with it.
-    practice = { on: false, hand: practice.hand, tally: fresh.practice.tally };
-    practiceDenied = false;
+    // The record is gone, so there are no misses to work from (deals go back to plain random); the tally goes with it,
+    // and the switch goes back to the default (on, not chosen).
+    practice = { ...fresh.practice, hand: practice.hand };
     recap = emptyRecap();
     persist();
     renderStats();
+    // The Menu switch and its note follow the default again.
+    renderPractice();
   });
 
   settings.addEventListener("click", (event) => {
@@ -366,20 +374,14 @@ export function mount(root: HTMLElement): void {
     render();
   }
 
-  /** The Menu switch. Turning it on needs a few recorded misses; without them it says so and stays off. */
+  /** The Menu switch. It works from the first hand; with no misses on record, deals simply stay random. */
   function setPractice(on: boolean): void {
-    if (on && !practiceReady(stats)) {
-      practiceDenied = true;
-      sound.click();
-      render();
-      return;
-    }
-    practiceDenied = false;
-    if (on !== practice.on) {
-      practice = { ...practice, on };
+    // Flipping the switch is the player's own choice, so it is kept from then on.
+    if (on !== practice.on || !practice.chosen) {
+      practice = { ...practice, on, chosen: true };
       persist();
     }
-    status = on ? "Practice on: about half your deals come from your misses" : "Practice off";
+    status = on ? PRACTICE_STATUS_ON : PRACTICE_STATUS_OFF;
     render();
   }
 
@@ -399,7 +401,7 @@ export function mount(root: HTMLElement): void {
   }
 
   function doDeal(): void {
-    // With Practice on, about half the deals start from a most-missed situation (see engine/practice.ts).
+    // With weak-spot practice on, a share of the deals (none until a miss is recorded, up to about a quarter) start from a most-missed situation (see engine/practice.ts).
     const pd = practice.on ? dealForPractice(stats, session.bet) : null;
     noteDeal(pd);
     const result = deal(session, undefined, pd?.practice ? pd.deck : undefined);
@@ -576,22 +578,18 @@ export function mount(root: HTMLElement): void {
 
   function renderPractice(): void {
     const badge = must("#practice-badge");
-    badge.hidden = !practice.on;
-    badge.classList.toggle("hit", practice.on && practice.hand && session.phase === "hold");
-    must("#practice-badge-text").textContent =
-      practice.hand && session.phase === "hold"
-        ? "This hand is from your misses. It is scored separately."
-        : "Half your deals come from your misses.";
+    // The badge appears once there are misses to work from; before that every deal is plain random.
+    const working = practice.on && totalMisses(stats) > 0;
+    badge.hidden = !working;
+    const onHand = practice.hand && session.phase === "hold";
+    badge.classList.toggle("hit", working && onHand);
+    must("#practice-badge-text").textContent = onHand ? PRACTICE_BADGE_HAND : PRACTICE_BADGE;
     const toggle = must("#practice-on") as HTMLInputElement;
     toggle.checked = practice.on;
-    const ready = practiceReady(stats);
     const note = must("#practice-note");
-    note.hidden = ready && !practiceDenied;
-    note.classList.toggle("denied", practiceDenied && !ready);
-    if (!ready) {
-      const have = totalMisses(stats);
-      note.textContent = `Practice needs ${PRACTICE_MIN_MISSES} misses to work from. You have ${have}. Keep playing and it starts on its own.`;
-    }
+    const waiting = practice.on && totalMisses(stats) === 0;
+    note.hidden = !waiting;
+    if (waiting) note.textContent = PRACTICE_NOTE_NO_MISSES;
   }
 
   function setMeters(): void {
@@ -920,11 +918,12 @@ export function mount(root: HTMLElement): void {
 
   function practiceStatsHtml(): string {
     const t = practice.tally;
-    if (t.hands === 0) return "";
+    if (t.hands === 0) return practice.on ? `<p class="fine">${PRACTICE_RECORD_LINE}</p>` : "";
     const pctOf = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(1)}%` : "—");
     return `
-      <h3>Practice hands</h3>
-      <p class="fine">${formatInt(t.hands)} hand${t.hands === 1 ? "" : "s"} dealt from your most-missed situations: ${pctOf(t.optimalHands, t.hands)} optimal, ${pctOf(t.initialOptimalHands, t.initialHands)} on the first try, ${formatEvLost(t.evLostPerCoin, t.evLostPerCoin)} given up. These are kept apart, so none of the figures above include them.</p>
+      <h3>Weak-spot hands</h3>
+      <p class="fine">${formatInt(t.hands)} hand${t.hands === 1 ? "" : "s"} dealt from your most-missed situations: ${pctOf(t.optimalHands, t.hands)} optimal, ${pctOf(t.initialOptimalHands, t.initialHands)} on the first try, ${formatEvLost(t.evLostPerCoin, t.evLostPerCoin)} given up.</p>
+      <p class="fine">${PRACTICE_RECORD_LINE}</p>
     `;
   }
 
@@ -1003,7 +1002,7 @@ function template(): string {
       </div>
       <h3>PRACTICE</h3>
       <div class="choice">
-        <label><input type="checkbox" id="practice-on" /> <span><strong>Practice my misses</strong><small>About half your deals will be hands like the ones you miss most. They're scored separately, so your main stats aren't affected.</small></span></label>
+        <label><input type="checkbox" id="practice-on" /> <span><strong>${PRACTICE_LABEL}</strong><small>${PRACTICE_LINE}</small></span></label>
       </div>
       <p id="practice-note" class="fine practice-note" hidden></p>
       <h3>SOUND</h3>

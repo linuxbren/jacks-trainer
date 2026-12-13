@@ -115,15 +115,14 @@ export { canonicalKey, computeReturns, type ReturnReport } from "./return";
 export { isJacksOrBetter, isHighRank } from "./ranks";
 export {
   PRACTICE_LIMITS,
-  PRACTICE_MIN_MISSES,
-  PRACTICE_SHARE,
+  PRACTICE_RAMP,
   PRACTICE_TOP,
   dealForPractice,
   emptyPracticeTally,
   findTargetHand,
   normalizePracticeTally,
   pickTarget,
-  practiceReady,
+  practiceShare,
   practiceTargets,
   settleHand,
   totalMisses,

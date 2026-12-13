@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { holdPrompt, isTouchDevice } from "../src/ui/touch";
+import { PRACTICE_LABEL, PRACTICE_LINE } from "../src/ui/practiceCopy";
 
 const root = (names: string[]) => ({ classList: { contains: (n: string) => names.includes(n) } });
 const media = (coarse: boolean) => (q: string) => ({ matches: coarse && q === "(pointer: coarse)" });
@@ -24,8 +25,15 @@ describe("Brenden's own words stay exact", () => {
   it.each([
     "Play a hand and your record shows here. Every hand is scored even with the trainer off.",
     "You can switch modes mid-hand, and Stats keep tracking.",
-    "About half your deals will be hands like the ones you miss most. They're scored separately, so your main stats aren't affected.",
   ])("%s", (line) => {
     expect(app).toContain(line);
+  });
+
+  it("puts the weak-spot label and line in the Menu from the shared copy", () => {
+    expect(app).toContain("<strong>${PRACTICE_LABEL}</strong><small>${PRACTICE_LINE}</small>");
+    expect(PRACTICE_LABEL).toBe("Mix in my weak spots");
+    expect(PRACTICE_LINE).toBe(
+      "Deals stay mostly random, with a hand like the ones you miss most slipped in now and then. Those hands are scored on their own, so your main stats still reflect ordinary deals.",
+    );
   });
 });
